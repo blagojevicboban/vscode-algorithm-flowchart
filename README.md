@@ -13,7 +13,7 @@ It uses the same engine as the Moodle plugins
 
 Python, JavaScript, TypeScript, C, C++, Java, C# and pseudocode (`.alg`, `.pseudo`; `end if`, `<-`, `:=`, `then`, Serbian keywords too).
 
-JavaScript and TypeScript: functions (also arrow functions in `const f = ...`), `let`/`const`, `if`, `for` (counting loops become For blocks), `for...of`, `while`, `do...while`, `switch`, arrays and `Array(n)`, template strings, `console.log`, `prompt()` / `readlineSync.question()` for input. A ternary or `Math.max`/`Math.min` of two values is drawn as an if/else when it is a whole statement. Not read (kept as a comment with a warning): classes, objects, `push`/`splice` and other array methods, closures, `async`, destructuring.
+JavaScript and TypeScript: functions (also arrow functions in `const f = ...`), `let`/`const`, `if`, `for` (counting loops become For blocks), `for...of`, `while`, `do...while`, `switch`, arrays and `Array(n)`, template strings, `console.log`, `prompt()` / `readlineSync.question()` for input. A ternary or `Math.max`/`Math.min` of two values is drawn as an if/else when it is a whole statement. `let a = []` with `a.push(x)` makes an array that grows. Not read (kept as a comment with a warning): classes, objects, `splice` and other array methods, closures, `async`, destructuring.
 
 Also Flowgorithm (`.fprg`) and draw.io (`.drawio`) diagrams: open the file and run Show Flowchart; the diagram is drawn and runs like code (its blocks do not jump to a line, there is none).
 

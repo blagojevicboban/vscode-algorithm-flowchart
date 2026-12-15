@@ -308,6 +308,10 @@ class Writer {
         if (c.type === 'MemberExpression' && !c.computed) {
             const obj = c.object.name;
             const name = c.property.name;
+            // arr.push(x) on an array that grows: the call Append(arr, x) of the algorithm.
+            if (name === 'push' && args.length === 1 && c.object.type === 'Identifier') {
+                return `${obj}.append(${args[0]})`;
+            }
             if (obj === 'Math' && name === 'pow' && args.length === 2) {
                 return `(${args[0]} ** ${args[1]})`;
             }

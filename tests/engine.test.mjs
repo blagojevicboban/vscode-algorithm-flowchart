@@ -319,7 +319,7 @@ test('JavaScript: ternary, do-while, general for, matrix, Math.max; unsupported 
         'do { k -= 3; } while (k > 0);',
         'console.log(q, m[1][2], t, u, k);',
         'const arr = [1];',
-        'arr.push(2);',
+        'arr.splice(0, 1);',
     ].join('\n');
     const r = convert(code, 'javascript');
     const ses = new Session(r.program);
@@ -328,7 +328,7 @@ test('JavaScript: ternary, do-while, general for, matrix, Math.max; unsupported 
         v = ses.step();
     }
     assert.equal(v.out, '3 7 big 5 -2\n');
-    assert.deepEqual(r.warnings, [{line: 11, text: 'arr.push(2);'}]);
+    assert.deepEqual(r.warnings, [{line: 11, text: 'arr.splice(0, 1);'}]);
     // A syntax error is one warning on its line, not an exception.
     const bad = convert('let a = 1;\nfunction (\n', 'javascript');
     assert.equal(bad.blocks, 0);
@@ -342,4 +342,18 @@ test('stripTypes keeps the number of lines', async() => {
     assert.equal(stripped.split('\n').length, src.split('\n').length);
     assert.doesNotMatch(stripped, /interface|number|string\[\]| as /);
     assert.match(stripped, /": "/, 'text in strings is not touched');
+});
+
+test('JavaScript: [] and push() make an array that grows', async() => {
+    const {Session} = await import(pathToFileURL(out).href);
+    const code = 'const odd = [];\nconst words = [];\nfor (let i = 1; i <= 6; i++) {\n    if (i % 2 === 1) {\n        odd.push(i * 1.5);\n    }\n}\n' +
+        'words.push("a");\nwords.push("b");\nconsole.log(odd.length, odd[2], words[0] + words[1]);\n';
+    const r = convert(code, 'javascript');
+    assert.deepEqual(r.warnings, []);
+    const ses = new Session(r.program);
+    let v = ses.step();
+    for (let n = 0; v.state === 'running' && n < 5000; n++) {
+        v = ses.step();
+    }
+    assert.equal(v.out, '3 7.5 ab\n');
 });

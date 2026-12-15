@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- **Arrays that grow:** `[]` with `push(x)` in JavaScript and TypeScript, and `[]` with `append(x)` in Python, make an array that grows (the call `Append(a, x)` of the algorithm; needs the engine of tiny_algorithm with `Append`).
+
 ## 0.6.0
 
 - **JavaScript and TypeScript:** the flowchart of `.js`, `.mjs`, `.jsx`, `.ts` and `.tsx` files. The code is parsed (acorn), written as Python text with a table of source lines, and read by the Python importer of the Moodle plugin, so the types come from the values and every block jumps to its JavaScript line. TypeScript types (annotations, `as`, `interface`, `type`) are removed first.
