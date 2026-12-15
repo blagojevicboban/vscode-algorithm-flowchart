@@ -15,7 +15,7 @@ const out3 = join(dir, 'inline.mjs');
 await esbuild.build({entryPoints: ['src/inline.js'], bundle: true, format: 'esm', platform: 'node', outfile: out3, logLevel: 'silent'});
 const out2 = join(dir, 'jsimport.mjs');
 await esbuild.build({entryPoints: ['src/jsimport.js'], bundle: true, format: 'esm', platform: 'node', outfile: out2, logLevel: 'silent'});
-await esbuild.build({entryPoints: ['.zip.mjs'], bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'scratchzip.mjs'), logLevel: 'silent'});
+await esbuild.build({entryPoints: ['tests/scratchzip-entry.mjs'], bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'scratchzip.mjs'), logLevel: 'silent'});
 const out4 = join(dir, 'functions.mjs');
 await esbuild.build({entryPoints: ['src/functions.js'], bundle: true, format: 'esm', platform: 'node', outfile: out4, logLevel: 'silent'});
 const bundle = async(name) => pathToFileURL(join(dir, name.replace('.js', '.mjs'))).href;

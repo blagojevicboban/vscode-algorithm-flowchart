@@ -11,3 +11,4 @@ node_modules/**
 .gitignore
 tools/**
 media/screenshot-*.png
+media/icon.svg
