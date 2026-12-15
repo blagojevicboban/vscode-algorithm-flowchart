@@ -6,6 +6,7 @@
 import {importPython} from '../../moodle-tiny_algorithm/amd/src/codeimport.js';
 import {detectCodeLang, importCFamily} from '../../moodle-tiny_algorithm/amd/src/codeimport_c.js';
 import {importPseudocode, looksLikePseudo} from '../../moodle-tiny_algorithm/amd/src/codeimport_pseudo.js';
+import {runTests, runProgram, normalize, cleanTest} from '../../moodle-tiny_algorithm/amd/src/tests.js';
 import {walk} from '../../moodle-tiny_algorithm/amd/src/model.js';
 import {renderFunction, renderProgram, extractModel} from '../../moodle-tiny_algorithm/amd/src/render.js';
 import {STR, setStrings} from '../../moodle-tiny_algorithm/amd/src/strings.js';
@@ -34,7 +35,7 @@ import {generate, languages, languageLabels} from '../../moodle-tiny_algorithm/a
 import {DEFAULT_SIZES, classify, measure, sizeTargets} from '../../moodle-tiny_algorithm/amd/src/complexity.js';
 
 export {Session} from './session.js';
-export {generate, languages, languageLabels};
+export {generate, languages, languageLabels, runTests, runProgram, normalize, cleanTest};
 
 const GROWTH = {o1: 'O(1)', ologn: 'O(log n)', on: 'O(n)', onlogn: 'O(n log n)', on2: 'O(n\u00b2)', on3: 'O(n\u00b3)'};
 

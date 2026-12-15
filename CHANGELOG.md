@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- **Tests:** the Tests button runs the algorithm on the test cases in the file next to the code (`<file>.tests.json`, an array of `{name, inputs, expected}`; `inputs` one value per line). Each test shows PASS or FAIL, and for a failure the expected and the actual output. A step limit stops endless loops.
+- **Add this run as a test:** finish a run (with the input values typed or given in advance) and press the button: the values and the output of the run are saved as a new test.
+- Same test engine as the Moodle plugin, so a tests file is easy to carry to a question.
+
 ## 0.2.0
 
 - **Back:** a button goes one step back. The run is repeated with the same Random numbers and the same input values, so the state is exactly the same as before.

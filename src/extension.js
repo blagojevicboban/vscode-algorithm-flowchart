@@ -4,7 +4,7 @@
  * @license GPL-3.0-or-later
  */
 const vscode = require('vscode');
-const {convert, Session, estimateComplexity, generate, languages, languageLabels, renderAll, setLanguage} = require('./engine.js');
+const {convert, Session, estimateComplexity, generate, languages, languageLabels, renderAll, setLanguage, runTests, runProgram, normalize, cleanTest} = require('./engine.js');
 const {html} = require('./webview.js');
 const {strings, pickLanguage} = require('./i18n.js');
 
@@ -22,6 +22,7 @@ let timer = null;
 let breakpoints = new Set(); // Lines of the source with a breakpoint (set with Alt+click in the panel).
 let presetInputs = []; // Values for the Input blocks, given in advance.
 let T = strings('en');
+let langCode = 'en';
 const diagnostics = vscode.languages.createDiagnosticCollection('algorithm');
 const currentLine = vscode.window.createTextEditorDecorationType({
     isWholeLine: true,
@@ -31,6 +32,7 @@ const currentLine = vscode.window.createTextEditorDecorationType({
 const applyLanguage = () => {
     const code = pickLanguage(vscode.workspace.getConfiguration('algorithm').get('language'), vscode.env.language);
     setLanguage(code);
+    langCode = code;
     T = strings(code);
 };
 
@@ -96,6 +98,69 @@ const tick = () => {
         running = false;
         pushState();
     }
+};
+
+/** The file with the test cases of the source: <source>.tests.json, an array of {name, inputs, expected}. */
+const testsUri = () => vscode.Uri.file(source.fileName + '.tests.json');
+
+/**
+ * Read the tests file.
+ *
+ * @returns {Promise<{tests: Array, error: ?string}>} no file gives no tests
+ */
+const loadTests = async() => {
+    let text;
+    try {
+        text = Buffer.from(await vscode.workspace.fs.readFile(testsUri())).toString('utf8');
+    } catch (err) {
+        return {tests: [], error: null};
+    }
+    try {
+        const data = JSON.parse(text);
+        if (!Array.isArray(data)) {
+            throw new Error('not an array');
+        }
+        return {tests: data.map((tc, i) => ({...cleanTest(tc), name: String(tc.name || `${T.testname} ${i + 1}`)})), error: null};
+    } catch (err) {
+        return {tests: [], error: T.badtests + err.message};
+    }
+};
+
+/** Run the algorithm on every test case and show the results in the panel. */
+const runAllTests = async(message) => {
+    if (!program || !source) {
+        return;
+    }
+    const file = vscode.workspace.asRelativePath(testsUri());
+    const loaded = await loadTests();
+    if (loaded.error) {
+        post({type: 'tests', error: loaded.error, file});
+        return;
+    }
+    const results = runTests(program, loaded.tests, langCode).map((r, i) => ({
+        name: loaded.tests[i].name, pass: r.pass, actual: normalize(r.actual), expected: loaded.tests[i].expected, error: r.error,
+    }));
+    post({type: 'tests', results, file, message});
+};
+
+/** Save the finished run (the values it read and the output it wrote) as a new test case. */
+const addTest = async() => {
+    const view = session ? session.view() : null;
+    if (!view || view.state !== 'done') {
+        post({type: 'tests', message: T.runfirst, file: ''});
+        return;
+    }
+    const loaded = await loadTests();
+    if (loaded.error) {
+        post({type: 'tests', error: loaded.error, file: ''});
+        return;
+    }
+    const kept = loaded.tests.map(({name, inputs, expected}) => ({name, inputs, expected}));
+    // The expected output is what the program writes (the console of a run also echoes the typed values).
+    const inputs = session.inputs.join('\n');
+    kept.push({name: `${T.testname} ${kept.length + 1}`, inputs, expected: normalize(runProgram(program, inputs, langCode).output)});
+    await vscode.workspace.fs.writeFile(testsUri(), Buffer.from(JSON.stringify(kept, null, 2) + '\n', 'utf8'));
+    await runAllTests();
 };
 
 const refresh = (force) => {
@@ -218,6 +283,12 @@ const show = async(uri) => {
                 if (program) {
                     estimateComplexity(program).then((r) => post({type: 'complexity', ...r}));
                 }
+                break;
+            case 'tests':
+                runAllTests();
+                break;
+            case 'addtest':
+                addTest();
                 break;
             case 'back':
                 if (ensureSession()) {

@@ -15,8 +15,9 @@ const doc = {
     lineAt: () => ({range: {}}),
 };
 const noop = () => ({dispose() {}});
+const files = {};
 const vscode = {
-    Uri: class {}, Range: class {}, Position: class {}, Diagnostic: class {}, ThemeColor: class {},
+    Uri: Object.assign(class {}, {file: (p) => ({fsPath: p})}), Range: class {}, Position: class {}, Diagnostic: class {}, ThemeColor: class {},
     ViewColumn: {Beside: 2, One: 1}, DiagnosticSeverity: {Warning: 1}, TextEditorRevealType: {InCenterIfOutsideViewport: 1},
     languages: {createDiagnosticCollection: () => ({set() {}, clear() {}, dispose() {}})},
     env: {language: 'sr'},
@@ -24,7 +25,11 @@ const vscode = {
     workspace: {
         getConfiguration: () => ({get: (k) => config[k]}),
         onDidChangeConfiguration: (fn) => { onConfig = fn; return noop(); },
-        onDidChangeTextDocument: noop, onDidSaveTextDocument: noop, fs: {writeFile: async () => {}},
+        onDidChangeTextDocument: noop, onDidSaveTextDocument: noop, asRelativePath: (u) => u.fsPath,
+        fs: {
+            writeFile: async (u, b) => { files[u.fsPath] = Buffer.from(b).toString('utf8'); },
+            readFile: async (u) => { if (!(u.fsPath in files)) { throw new Error('missing'); } return Buffer.from(files[u.fsPath], 'utf8'); },
+        },
     },
     window: {
         createTextEditorDecorationType: () => ({dispose() {}}),
@@ -91,4 +96,40 @@ test('host: language setting switches the panel texts', () => {
     config.language = 'auto';
     onConfig({affectsConfiguration: (k) => k === 'algorithm.language'});
     assert.ok(true);
+});
+
+test('host: tests file, add a finished run as a test, pass and fail', async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 60));
+    onMessage({type: 'reset'});
+    onMessage({type: 'breakpoints', lines: []});
+    onMessage({type: 'tests'});
+    await wait();
+    assert.deepEqual(last('tests').results, [], 'no tests file yet');
+    // A run that is not finished cannot be added.
+    onMessage({type: 'addtest'});
+    await wait();
+    assert.ok(last('tests').message);
+    // Finish a run with the input 4, add it.
+    onMessage({type: 'inputs', text: '4\n'});
+    onMessage({type: 'run', speed: 0});
+    await wait();
+    onMessage({type: 'addtest'});
+    await wait();
+    const saved = JSON.parse(files['x.py.tests.json']);
+    assert.deepEqual(saved, [{name: 'Test 1', inputs: '4', expected: '10'}]);
+    assert.equal(last('tests').results.length, 1);
+    assert.equal(last('tests').results[0].pass, true);
+    // A wrong expectation fails and shows what the program wrote.
+    files['x.py.tests.json'] = JSON.stringify([{name: 'wrong', inputs: '4', expected: '11'}, {inputs: '5', expected: '15'}]);
+    onMessage({type: 'tests'});
+    await wait();
+    const r = last('tests').results;
+    assert.equal(r[0].pass, false);
+    assert.equal(r[0].actual, '10');
+    assert.equal(r[1].pass, true);
+    // A broken file is reported, not thrown.
+    files['x.py.tests.json'] = '{nope';
+    onMessage({type: 'tests'});
+    await wait();
+    assert.ok(last('tests').error);
 });

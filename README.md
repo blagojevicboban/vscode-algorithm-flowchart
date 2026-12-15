@@ -35,6 +35,7 @@ the **Problems** panel.
 | Call tree | Calls of functions as a tree, returned values, repeated calls in orange (a memory would skip them) |
 | Arrays | Bars, stack, queue, binary tree (heap) or matrix; index variables over the elements, reads, writes, swaps, comparison counters; `@range low high` in a block comment marks a range |
 | **Complexity** | Counts the steps for several sizes `n` and names the growth: O(1), O(log n), O(n), O(n log n), O(n²), O(n³). The size is a variable such as `n = 10` or the first input |
+| **Tests** | Runs the algorithm on the test cases in `<file>.tests.json` next to the code: `[{"name": "sum of 4", "inputs": "4", "expected": "10"}]` (inputs one value per line). Shows PASS or FAIL and the expected and actual output of a failure; "Add this run as a test" saves a finished run as a new test |
 | **Generate Code in Another Language** | Writes the same algorithm in Python, C, C++, Java, C#, JavaScript, TypeScript, PHP, Pascal or pseudocode |
 | **Export Flowchart as SVG** | Saves every function in one SVG with the algorithm inside: [Moodle](https://github.com/blagojevicboban/moodle-tiny_algorithm) (tiny_algorithm) opens it again for editing |
 

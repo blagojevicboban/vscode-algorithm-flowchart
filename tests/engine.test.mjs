@@ -247,3 +247,16 @@ test('i18n: Serbian texts, Cyrillic by transliteration with the protected parts 
     // Serbian is ekavian: no ije / je where the Croatian form is used.
     assert.ok(!Object.values(lt).some((t) => /rješ|vrijed|poslije|promjenljiv|mijenj|cijel/i.test(t)));
 });
+
+test('test cases: pass, fail, input values, an endless loop is stopped', async () => {
+    const {runTests} = await import(pathToFileURL(out).href);
+    const prog = convert('n = int(input())\ns = 0\nfor i in range(1, n + 1):\n    s = s + i\nprint(s)\n', 'python').program;
+    const res = runTests(prog, [{inputs: '4', expected: '10'}, {inputs: '5', expected: '99'}, {inputs: '', expected: '0'}]);
+    assert.equal(res[0].pass, true);
+    assert.equal(res[1].pass, false);
+    assert.equal(res[1].actual.trim(), '15');
+    assert.equal(res[2].pass, false, 'no input value: the run stops with an error');
+    assert.ok(res[2].error);
+    const loop = convert('x = 1\nwhile x > 0:\n    x = x + 1\n', 'python').program;
+    assert.ok(runTests(loop, [{inputs: '', expected: ''}])[0].error, 'step limit stops the loop');
+});

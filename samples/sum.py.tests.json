@@ -1,0 +1,5 @@
+[
+  {"name": "no primes below 2", "inputs": "1", "expected": ""},
+  {"name": "primes up to 10", "inputs": "10", "expected": "2\n3\n5\n7"},
+  {"name": "primes up to 20", "inputs": "20", "expected": "2\n3\n5\n7\n11\n13\n17\n19"}
+]

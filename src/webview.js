@@ -35,7 +35,7 @@ g.cur > *:not(text):not(title) { fill: #fde68a; stroke: #d97706; stroke-width: 3
 table { border-collapse: collapse; font-size: 12px; font-family: var(--vscode-editor-font-family); }
 th, td { border: 1px solid var(--vscode-panel-border); padding: 2px 8px; text-align: left; }
 td.chg { background: var(--vscode-editor-findMatchHighlightBackground); }
-#trace, #calls, #cx, #arrays { grid-column: 1 / -1; }
+#trace, #calls, #cx, #arrays, #tests { grid-column: 1 / -1; }
 .arr { margin-bottom: 10px; font-family: var(--vscode-editor-font-family); font-size: 12px; }
 .arrhead { display: flex; gap: 10px; align-items: center; margin-bottom: 3px; }
 .arrhead select { padding: 0 4px; }
@@ -57,7 +57,7 @@ td.chg { background: var(--vscode-editor-findMatchHighlightBackground); }
 table.grid td.r { outline: 2px solid #2563eb; }
 table.grid td.w { outline: 2px solid #d97706; }
 .counts { opacity: .7; font-size: 11px; }
-#calls summary, #cx summary, #arrays summary { cursor: pointer; font-size: 11px; text-transform: uppercase; opacity: .7; }
+#calls summary, #cx summary, #arrays summary, #tests summary { cursor: pointer; font-size: 11px; text-transform: uppercase; opacity: .7; }
 #calls ul { list-style: none; margin: 0; padding-left: 16px; border-left: 1px solid var(--vscode-panel-border); }
 #calls > div > ul { border-left: 0; padding-left: 0; }
 #calls li { font-family: var(--vscode-editor-font-family); font-size: 12px; padding: 1px 0; }
@@ -66,6 +66,13 @@ table.grid td.w { outline: 2px solid #d97706; }
 #calls .ret { opacity: .75; }
 #cxbody { font-size: 12px; margin-top: 4px; }
 #cxbody .big { font-size: 16px; font-weight: 600; }
+#testbody { font-size: 12px; margin-top: 4px; }
+#testbody .big { font-size: 16px; font-weight: 600; margin: 6px 0; }
+#testbody .ret { opacity: .75; }
+#testbody .tc { margin: 4px 0; }
+#testbody pre { margin: 2px 0 4px; padding: 4px; background: var(--vscode-textCodeBlock-background); white-space: pre-wrap; }
+#testbody .okc { color: #16a34a; }
+#testbody .badc { color: #dc2626; }
 g.bp > *:not(text):not(title) { stroke: #dc2626; stroke-width: 3; stroke-dasharray: 5 3; }
 #presets summary { cursor: pointer; font-size: 11px; text-transform: uppercase; opacity: .7; }
 #invals { width: 100%; box-sizing: border-box; min-height: 3.2em; margin-top: 4px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); font-family: var(--vscode-editor-font-family); font-size: 12px; }
@@ -256,8 +263,27 @@ const showComplexity = (m) => {
   b.innerHTML = html;
 };
 
+const showTests = (m) => {
+  $('tests').hidden = false; $('tests').open = true;
+  const b = $('testbody');
+  const head = '<button id="addtest">' + esc(S.addtest) + '</button> ';
+  if (m.error) { b.innerHTML = head + '<div class="ret">' + esc(m.error) + '</div>'; }
+  else if (m.message) { b.innerHTML = head + '<div class="ret">' + esc(m.message) + '</div>'; }
+  else if (!m.results.length) { b.innerHTML = head + '<div class="ret">' + esc(S.notests) + esc(m.file) + '</div>'; }
+  else {
+    const ok = m.results.filter((r) => r.pass).length;
+    b.innerHTML = head + '<div class="big">' + ok + '/' + m.results.length + ' ' + esc(S.passedn) + '</div>' + m.results.map((r) =>
+      '<div class="tc"><b class="' + (r.pass ? 'okc' : 'badc') + '">' + (r.pass ? esc(S.pass) : esc(S.fail)) + '</b> ' + esc(r.name) +
+      (r.pass ? '' : (r.error ? '<div class="ret">' + esc(r.error) + '</div>' : '') +
+        '<div class="ret">' + esc(S.expected) + '</div><pre>' + esc(r.expected) + '</pre><div class="ret">' + esc(S.actual) + '</div><pre>' + esc(r.actual) + '</pre>') +
+      '</div>').join('') + '<div class="ret">' + esc(S.testsfile) + esc(m.file) + '</div>';
+  }
+  $('addtest').onclick = () => vscode.postMessage({type: 'addtest'});
+};
+
 window.addEventListener('message', (e) => {
   const m = e.data;
+  if (m.type === 'tests') { showTests(m); return; }
   if (m.type === 'cursor') { lastCursor = m.line; mark(m.line); return; }
   if (m.type === 'state') { view = m.view; running = m.running; draw(); return; }
   if (m.type === 'complexity') { showComplexity(m); return; }
@@ -303,6 +329,7 @@ let inputTimer = null;
 $('invals').oninput = () => { clearTimeout(inputTimer); inputTimer = setTimeout(() => vscode.postMessage({type: 'inputs', text: $('invals').value}), 400); };
 $('step').onclick = () => vscode.postMessage({type: 'step'});
 $('cxbtn').onclick = () => { $('cx').hidden = false; $('cx').open = true; $('cxbody').textContent = S.measuring; vscode.postMessage({type: 'complexity'}); };
+$('testbtn').onclick = () => { $('tests').hidden = false; $('tests').open = true; vscode.postMessage({type: 'tests'}); };
 $('reset').onclick = () => vscode.postMessage({type: 'reset'});
 $('speed').onchange = () => vscode.postMessage({type: 'speed', value: Number($('speed').value)});
 const send = () => { const v = $('inval').value; $('inval').value = ''; vscode.postMessage({type: 'input', text: v}); };
@@ -324,7 +351,7 @@ export const html = (S) => `<!DOCTYPE html>
   <select id="fn" aria-label="${S.function}"></select>
   <button id="outz" aria-label="${S.zoomout}">-</button><button id="in" aria-label="${S.zoomin}">+</button>
   <button id="fit">${S.fit}</button><button id="one">100%</button>
-  <span class="sep"></span><button id="cxbtn" title="${S.cxhint}">${S.complexity}</button>
+  <span class="sep"></span><button id="cxbtn" title="${S.cxhint}">${S.complexity}</button><button id="testbtn" title="${S.testshint}">${S.tests}</button>
   <span id="status" role="status"></span>
 </div>
 <div id="stage"><div id="chart"></div><div id="empty" hidden>${S.noblocks}</div></div>
@@ -336,6 +363,7 @@ export const html = (S) => `<!DOCTYPE html>
   <div><h3>${S.variables}</h3><table id="vars"></table><div id="warn" style="opacity:.6;font-size:11px;margin-top:6px"></div></div>
   <details id="arrays" hidden open><summary>${S.arrays}</summary><div id="arrbody"></div></details>
   <details id="calls" hidden><summary>${S.calltree}</summary><div id="calltree"></div></details>
+  <details id="tests" hidden><summary>${S.tests}</summary><div id="testbody"></div></details>
   <details id="cx" hidden><summary>${S.complexity}</summary><div id="cxbody"></div></details>
   <details id="trace"><summary>${S.trace}<span id="tracecount"></span></summary>
     <div id="tracewrap"><table id="tracetable"></table></div></details>

@@ -32,6 +32,11 @@ export const EN = {
     warnings: 'warnings (see Problems)',
     generatein: 'Generate the algorithm in...',
     exportsvg: 'Flowchart',
+    tests: 'Tests', testshint: 'Run the algorithm on the test cases in the file next to the code (<name>.tests.json)',
+    addtest: 'Add this run as a test', passedn: 'passed', pass: 'PASS', fail: 'FAIL', expected: 'Expected', actual: 'Actual',
+    notests: 'No tests yet. Run the algorithm to the end and press "Add this run as a test"; the tests are saved in ',
+    runfirst: 'Run the algorithm to the end first, then add the run as a test.',
+    testsfile: 'Tests file: ', badtests: 'The tests file cannot be read: ', testname: 'Test',
 };
 
 const SR_LT = {
@@ -59,6 +64,11 @@ const SR_LT = {
     warnings: 'upozorenja (vidi Problems)',
     generatein: 'Napravi algoritam u jeziku...',
     exportsvg: 'Dijagram toka',
+    tests: 'Testovi', testshint: 'Izvrši algoritam na test primerima iz fajla pored koda («<ime>.tests.json»)',
+    addtest: 'Dodaj ovo izvršavanje kao test', passedn: 'prošlo', pass: 'PROLAZI', fail: 'PADA', expected: 'Očekivano', actual: 'Dobijeno',
+    notests: 'Još nema testova. Izvrši algoritam do kraja i pritisni «Dodaj ovo izvršavanje kao test»; testovi se čuvaju u ',
+    runfirst: 'Prvo izvrši algoritam do kraja, pa dodaj izvršavanje kao test.',
+    testsfile: 'Fajl sa testovima: ', badtests: 'Fajl sa testovima ne može da se pročita: ', testname: 'Test',
 };
 
 const LATIN = ['Nj', 'NJ', 'nj', 'Lj', 'LJ', 'lj', 'Dž', 'DŽ', 'dž'];
