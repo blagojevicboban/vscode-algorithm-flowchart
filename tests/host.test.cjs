@@ -52,25 +52,34 @@ const ext = require(path.join(__dirname, '..', 'dist', 'extension.js'));
 Module._load = load;
 
 const last = (type) => [...posted].reverse().find((m) => m.type === type);
+/** Wait (up to 10 s) until the condition holds: the worker thread answers when it answers, not after a fixed time. */
+const until = async(cond) => {
+    for (let i = 0; i < 1000 && !cond(); i++) {
+        await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.ok(cond(), 'timed out');
+};
+const viewIs = (fn) => () => { const m = last('state'); return Boolean(m && m.view && fn(m)); };
 
 test('host: panel opens in Serbian (display language sr), draws and runs, goes back, stops at a breakpoint', async () => {
     ext.activate({subscriptions: []});
     await commands['algorithm.showFlowchart']();
     onMessage({type: 'ready'});
-    await new Promise((r) => setTimeout(r, 30));
+    await until(() => last('update'));
     const update = last('update');
     assert.ok(update && update.functions.length === 1 && update.blocks > 3);
     // Values in advance, then Run in the instant speed finishes the program.
     onMessage({type: 'inputs', text: '4\n'});
     onMessage({type: 'run', speed: 0});
-    await new Promise((r) => setTimeout(r, 50));
+    await until(viewIs((m) => m.view.state === 'done'));
     let state = last('state');
     assert.equal(state.view.state, 'done');
     assert.match(state.view.out, /10\n$/);
     // Back from the end, twice.
     onMessage({type: 'back'});
     onMessage({type: 'back'});
-    await new Promise((r) => setTimeout(r, 150));
+    await until(viewIs((m) => m.view.state === 'running' && m.view.steps >= 1));
+    await new Promise((r) => setTimeout(r, 100)); // The second Back.
     state = last('state');
     assert.equal(state.view.state, 'running');
     assert.ok(state.view.steps >= 1);
@@ -79,7 +88,7 @@ test('host: panel opens in Serbian (display language sr), draws and runs, goes b
     onMessage({type: 'reset'});
     onMessage({type: 'breakpoints', lines: [4]});
     onMessage({type: 'run', speed: 0});
-    await new Promise((r) => setTimeout(r, 50));
+    await until(viewIs((m) => m.view.state === 'running' && !m.running && m.view.steps > 3));
     state = last('state');
     assert.equal(state.view.state, 'running', 'stopped at the breakpoint, not finished');
     assert.equal(state.running, false);
@@ -87,7 +96,7 @@ test('host: panel opens in Serbian (display language sr), draws and runs, goes b
     // Run again moves on to the next stop (the same line, one loop later).
     const first = state.view.steps;
     onMessage({type: 'run', speed: 0});
-    await new Promise((r) => setTimeout(r, 50));
+    await until(viewIs((m) => m.view.steps > first));
     assert.ok(last('state').view.steps > first);
     assert.ok(stepsAfterBack >= 1);
 });
@@ -102,38 +111,43 @@ test('host: language setting switches the panel texts', () => {
 });
 
 test('host: tests file, add a finished run as a test, pass and fail', async () => {
-    const wait = () => new Promise((r) => setTimeout(r, 60));
+    const next = async(type) => { const n = posted.filter((m) => m.type === type).length; await until(() => posted.filter((m) => m.type === type).length > n); };
     onMessage({type: 'reset'});
     onMessage({type: 'breakpoints', lines: []});
+    let got = next('tests');
     onMessage({type: 'tests'});
-    await wait();
+    await got;
     assert.deepEqual(last('tests').results, [], 'no tests file yet');
     // A run that is not finished cannot be added.
+    got = next('tests');
     onMessage({type: 'addtest'});
-    await wait();
+    await got;
     assert.ok(last('tests').message);
     // Finish a run with the input 4, add it.
     onMessage({type: 'inputs', text: '4\n'});
     onMessage({type: 'run', speed: 0});
-    await wait();
+    await until(viewIs((m) => m.view.state === 'done'));
+    got = next('tests');
     onMessage({type: 'addtest'});
-    await wait();
+    await got;
     const saved = JSON.parse(files['x.py.tests.json']);
     assert.deepEqual(saved, [{name: 'Test 1', inputs: '4', expected: '10'}]);
     assert.equal(last('tests').results.length, 1);
     assert.equal(last('tests').results[0].pass, true);
     // A wrong expectation fails and shows what the program wrote.
     files['x.py.tests.json'] = JSON.stringify([{name: 'wrong', inputs: '4', expected: '11'}, {inputs: '5', expected: '15'}]);
+    got = next('tests');
     onMessage({type: 'tests'});
-    await wait();
+    await got;
     const r = last('tests').results;
     assert.equal(r[0].pass, false);
     assert.equal(r[0].actual, '10');
     assert.equal(r[1].pass, true);
     // A broken file is reported, not thrown.
     files['x.py.tests.json'] = '{nope';
+    got = next('tests');
     onMessage({type: 'tests'});
-    await wait();
+    await got;
     assert.ok(last('tests').error);
 });
 
