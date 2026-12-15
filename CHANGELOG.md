@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.3
+
+- **New icon:** Start, If with the T and F branches, Stop.
+- **Scratch export: arrays become lists** (declare, read and write an element, `Append`); matrices are still left out and listed.
+- The F branch of an If leaves the diamond with a short horizontal run like the T branch (also when the Else is empty); needs the layout of tiny_algorithm after 2026-12-15.
+
 ## 0.12.2
 
 - An error while the algorithm runs is shown as a message (it was swallowed and Run just stopped), and the values at the end of the lines can no longer stop a run.

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#cbd5e1"/></marker>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="#1e293b"/>
+  <g fill="none" stroke="#cbd5e1" stroke-width="6" stroke-linejoin="round">
+    <path d="M128,44 V58" marker-end="url(#a)"/>
+    <path d="M82,92 H44 V134" marker-end="url(#a)"/>
+    <path d="M174,92 H212 V134" marker-end="url(#a)"/>
+    <path d="M44,168 V184 H212 V168 M128,184 V194" />
+    <path d="M128,184 V192" marker-end="url(#a)"/>
+  </g>
+  <rect x="78" y="14" width="100" height="30" rx="15" fill="#34d399"/>
+  <path d="M117,21 L117,37 L134,29 z" fill="#ffffff"/>
+  <path d="M128,62 L174,92 L128,122 L82,92 z" fill="#fbbf24"/>
+  <text x="128" y="100" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#1e293b">IF</text>
+  <text x="64" y="80" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#e2e8f0">T</text>
+  <text x="192" y="80" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#e2e8f0">F</text>
+  <rect x="12" y="138" width="64" height="30" rx="4" fill="#60a5fa"/>
+  <rect x="180" y="138" width="64" height="30" rx="4" fill="#60a5fa"/>
+  <rect x="78" y="198" width="100" height="30" rx="15" fill="#f87171"/>
+  <rect x="118" y="206" width="14" height="14" rx="2" fill="#ffffff"/>
+</svg>

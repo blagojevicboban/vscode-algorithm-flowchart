@@ -15,6 +15,7 @@ const out3 = join(dir, 'inline.mjs');
 await esbuild.build({entryPoints: ['src/inline.js'], bundle: true, format: 'esm', platform: 'node', outfile: out3, logLevel: 'silent'});
 const out2 = join(dir, 'jsimport.mjs');
 await esbuild.build({entryPoints: ['src/jsimport.js'], bundle: true, format: 'esm', platform: 'node', outfile: out2, logLevel: 'silent'});
+await esbuild.build({entryPoints: ['.zip.mjs'], bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'scratchzip.mjs'), logLevel: 'silent'});
 const out4 = join(dir, 'functions.mjs');
 await esbuild.build({entryPoints: ['src/functions.js'], bundle: true, format: 'esm', platform: 'node', outfile: out4, logLevel: 'silent'});
 const bundle = async(name) => pathToFileURL(join(dir, name.replace('.js', '.mjs'))).href;
@@ -436,4 +437,20 @@ test('Scratch export: the .sb3 opens again with the importer and runs the same',
         assert.equal(eng.runProgram(back.program, input).output, 'n?\n' + eng.runProgram(r.program, input).output);
     }
     assert.equal(eng.runProgram(back.program, '4\n').output, 'n?\n9\n');
+});
+
+test('Scratch export: an array becomes a list (declare, element read and write, Append)', async () => {
+    const eng = await import(pathToFileURL(out).href);
+    const r = eng.convert('a = [0] * 3\na[0] = 5\na[1] = a[0] + 1\nprint(a[1])\n', 'python');
+    const warnings = [];
+    const bytes = eng.exportScratch(r.program, warnings);
+    assert.deepEqual(warnings, []);
+    const {unzipEntry} = await import(pathToFileURL(join(dir, 'scratchzip.mjs')).href);
+    const project = JSON.parse(new TextDecoder().decode(await unzipEntry(new Uint8Array(bytes), 'project.json')));
+    const sprite = project.targets[1];
+    assert.deepEqual(Object.values(sprite.lists), [['a', []]]);
+    const ops = Object.values(sprite.blocks).map((b) => b.opcode);
+    for (const op of ['data_deletealloflist', 'data_addtolist', 'data_replaceitemoflist', 'data_itemoflist']) {
+        assert.ok(ops.includes(op), op);
+    }
 });

@@ -2,7 +2,7 @@
   "name": "algorithm-flowchart",
   "displayName": "Algorithm Flowchart",
   "description": "Draws a flowchart for your code and runs it step by step: Python, JavaScript, TypeScript, C, C++, Java, C# and pseudocode. Variables, trace table, call tree, arrays, complexity.",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "publisher": "blagojevicboban",
   "license": "GPL-3.0-or-later",
   "engines": {

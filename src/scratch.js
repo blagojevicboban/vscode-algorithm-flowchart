@@ -1,7 +1,7 @@
 /**
  * The algorithm as a Scratch 3 project (.sb3): Main under the green flag, the other functions as My Blocks.
- * Variables, say and ask, if, loops, the operators and the math functions are exported; what Scratch cannot say is
- * left out and listed as a warning (arrays, return values, break and continue, records, files, turtle).
+ * Variables, arrays (lists), say and ask, if, loops, the operators and the math functions are exported; what Scratch cannot say
+ * is left out and listed as a warning (matrices, return values, break and continue, records, files, turtle).
  *
  * @license GPL-3.0-or-later
  */
@@ -81,6 +81,7 @@ const zip = (files) => {
 export const exportScratch = (program, warnings = []) => {
     const blocks = {};
     const variables = new Map(); // Name to id.
+    const lists = new Map(); // Name to id (the arrays).
     let counter = 0;
     let params = new Set();
     const warn = (msg) => {
@@ -94,6 +95,14 @@ export const exportScratch = (program, warnings = []) => {
         }
         return variables.get(name);
     };
+
+    const list = (name) => {
+        if (!lists.has(name)) {
+            lists.set(name, `l${lists.size}`);
+        }
+        return lists.get(name);
+    };
+    const one = (index) => op2('operator_add', index, lit(1), ['NUM1', 'NUM2']); // Lists count from 1.
 
     /** Make a block; inputs are {lit: [type, value]}, {block: id} or {sub: id} (a stack). */
     const make = (opcode, inputs = {}, fields = {}, extra = {}) => {
@@ -143,8 +152,14 @@ export const exportScratch = (program, warnings = []) => {
                 return ast.op === '-' ? op2('operator_subtract', lit(0), expr(ast.e), ['NUM1', 'NUM2']) : expr(ast.e);
             case 'bin': return binary(ast);
             case 'call': return call(ast);
+            case 'idx':
+                if (ast.index2 || !lists.has(ast.name)) {
+                    warn('Matrices, records and other values have no counterpart in Scratch; they are exported as 0.');
+                    return lit(0);
+                }
+                return {block: make('data_itemoflist', {INDEX: one(expr(ast.index))}, {LIST: [ast.name, list(ast.name)]})};
             default:
-                warn('Arrays, records and other values have no counterpart in Scratch; they are exported as 0.');
+                warn('Records and other values have no counterpart in Scratch; they are exported as 0.');
                 return lit(0);
         }
     };
@@ -220,16 +235,30 @@ export const exportScratch = (program, warnings = []) => {
 
     const handlers = {
         declare: (b) => {
-            if (b.size) {
-                warn('Arrays have no counterpart in Scratch (lists are not exported); an array is left out.');
+            if (b.size2) {
+                warn('Matrices have no counterpart in Scratch (only one-dimensional arrays become lists); a matrix is left out.');
                 return [];
+            }
+            if (b.size) {
+                // The list starts empty: delete what is there, then add one 0 for every element.
+                const name = String(b.name).trim();
+                const lid = list(name);
+                const clear = make('data_deletealloflist', {}, {LIST: [name, lid]});
+                const add = make('data_addtolist', {ITEM: lit(0, TEXT)}, {LIST: [name, lid]});
+                const fill = make('control_repeat', {TIMES: parse(b.size), SUBSTACK: {sub: add}});
+                return [clear, fill];
             }
             String(b.name).split(',').map((n) => n.trim()).filter(Boolean).forEach(variable);
             return [];
         },
         assign: (b) => {
+            const element = /^\s*([A-Za-z_]\w*)\s*\[([^\]\[,]+)\]\s*$/.exec(String(b.target));
+            if (element && lists.has(element[1])) {
+                return [make('data_replaceitemoflist', {INDEX: one(parse(element[2])), ITEM: parse(b.expr)},
+                    {LIST: [element[1], list(element[1])]})];
+            }
             if (!/^[A-Za-z_]\w*$/.test(String(b.target).trim())) {
-                warn(`The assignment to ${b.target} (an array element or a field) has no counterpart in Scratch; it is left out.`);
+                warn(`The assignment to ${b.target} (a matrix element or a field) has no counterpart in Scratch; it is left out.`);
                 return [];
             }
             return [set(String(b.target).trim(), parse(b.expr))];
@@ -281,6 +310,10 @@ export const exportScratch = (program, warnings = []) => {
             if (!ast || ast.k !== 'call') {
                 warn(`The statement ${b.expr} could not be exported.`);
                 return [];
+            }
+            if (/^append$/i.test(ast.name) && ast.args.length === 2 && ast.args[0].k === 'var') {
+                const name = ast.args[0].name;
+                return [make('data_addtolist', {ITEM: expr(ast.args[1])}, {LIST: [name, list(name)]})];
             }
             const target = program.functions.find((f) => f.name === ast.name);
             if (!target) {
@@ -367,13 +400,17 @@ export const exportScratch = (program, warnings = []) => {
     });
     const asset = (name) => ({assetId: createHash('md5').update(SVG).digest('hex'), name, dataFormat: 'svg', rotationCenterX: 1,
         rotationCenterY: 1, md5ext: `${createHash('md5').update(SVG).digest('hex')}.svg`});
+    const listsOut = {};
+    lists.forEach((id, name) => {
+        listsOut[id] = [name, []];
+    });
     const common = {lists: {}, broadcasts: {}, comments: {}, currentCostume: 0, sounds: [], volume: 100, layerOrder: 0};
     const project = {
         targets: [
             {isStage: true, name: 'Stage', variables: {}, blocks: {}, costumes: [asset('backdrop1')], tempo: 60,
                 videoTransparency: 50, videoState: 'on', textToSpeechLanguage: null, ...common},
             {isStage: false, name: 'Sprite1', variables: vars, blocks, costumes: [asset('costume1')], visible: true, x: 0, y: 0,
-                size: 100, direction: 90, draggable: false, rotationStyle: 'all around', ...common, layerOrder: 1},
+                size: 100, direction: 90, draggable: false, rotationStyle: 'all around', ...common, lists: listsOut, layerOrder: 1},
         ],
         monitors: [], extensions: [], meta: {semver: '3.0.0', vm: '0.2.0', agent: ''},
     };
