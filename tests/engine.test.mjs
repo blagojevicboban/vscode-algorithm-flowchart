@@ -11,6 +11,8 @@ const dir = mkdtempSync(join(tmpdir(), 'algfc-'));
 const out = join(dir, 'engine.mjs');
 await esbuild.build({entryPoints: ['src/engine.js'], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'});
 const {convert, pickImporter} = await import(pathToFileURL(out).href);
+const out2 = join(dir, 'jsimport.mjs');
+await esbuild.build({entryPoints: ['src/jsimport.js'], bundle: true, format: 'esm', platform: 'node', outfile: out2, logLevel: 'silent'});
 
 test('python primes: two functions, svg drawn', () => {
     const r = convert(readFileSync('samples/sum.py', 'utf8'), 'python');
@@ -277,4 +279,67 @@ test('Flowgorithm and draw.io files open as flowcharts and run', async() => {
     }
     // Other files still go through the code importers.
     assert.equal((await convertFile('print(1)\n', 'python', 'a.py')).kind, 'python');
+});
+
+test('JavaScript and TypeScript: samples run, lines map to the source, types are stripped', async() => {
+    const {Session} = await import(pathToFileURL(out).href);
+    const finish = (r, inputs = []) => {
+        const ses = new Session(r.program, {inputs});
+        let v = ses.step();
+        for (let n = 0; v.state === 'running' && n < 20000; n++) {
+            v = ses.step();
+        }
+        return v;
+    };
+    const js = convert(readFileSync('samples/sum.js', 'utf8'), 'javascript');
+    assert.equal(js.kind, 'js');
+    assert.deepEqual(js.warnings, []);
+    assert.deepEqual(js.functions.map((f) => f.name), ['Main', 'isPrime']);
+    assert.equal(finish(js, ['5']).out, 'n = 5\nSum: 15\n5 is prime\n3 is prime\n8\n1\n');
+    // Every block of the main function points to a line of the JavaScript source, not to a line of the Python text.
+    const lines = Object.values(js.functions[0].lines);
+    assert.ok(lines.length > 5 && Math.max(...lines) <= readFileSync('samples/sum.js', 'utf8').split('\n').length);
+    const ts = convert(readFileSync('samples/sum.ts', 'utf8'), 'typescript');
+    assert.deepEqual(ts.warnings, []);
+    assert.equal(finish(ts).out, 'total = 153\nzero\n');
+    // The language id of a React file is the same importer.
+    assert.equal(pickImporter('typescriptreact', ''), 'js');
+});
+
+test('JavaScript: ternary, do-while, general for, matrix, Math.max; unsupported lines are warnings with their text', async() => {
+    const {Session} = await import(pathToFileURL(out).href);
+    const code = [
+        'let q = 0;',
+        'for (let i = 0, j = 5; i < j; i++, j--) { q++; }',
+        'const m = Array.from({length: 2}, () => Array(3).fill(0));',
+        'm[1][2] = 7;',
+        'let t = q > 2 ? "big" : "small";',
+        'let u = Math.max(q, 5);',
+        'let k = 10;',
+        'do { k -= 3; } while (k > 0);',
+        'console.log(q, m[1][2], t, u, k);',
+        'const arr = [1];',
+        'arr.push(2);',
+    ].join('\n');
+    const r = convert(code, 'javascript');
+    const ses = new Session(r.program);
+    let v = ses.step();
+    for (let n = 0; v.state === 'running' && n < 5000; n++) {
+        v = ses.step();
+    }
+    assert.equal(v.out, '3 7 big 5 -2\n');
+    assert.deepEqual(r.warnings, [{line: 11, text: 'arr.push(2);'}]);
+    // A syntax error is one warning on its line, not an exception.
+    const bad = convert('let a = 1;\nfunction (\n', 'javascript');
+    assert.equal(bad.blocks, 0);
+    assert.equal(bad.warnings.length, 1);
+});
+
+test('stripTypes keeps the number of lines', async() => {
+    const {stripTypes} = await import(pathToFileURL(out2).href);
+    const src = 'interface A {\n  x: number;\n}\nfunction f(a: number, b?: string = "x"): string {\n  const s: string[] = [];\n  return (a as number) + ": " + b;\n}\n';
+    const stripped = stripTypes(src);
+    assert.equal(stripped.split('\n').length, src.split('\n').length);
+    assert.doesNotMatch(stripped, /interface|number|string\[\]| as /);
+    assert.match(stripped, /": "/, 'text in strings is not touched');
 });

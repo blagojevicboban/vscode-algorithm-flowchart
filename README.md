@@ -11,7 +11,9 @@ It uses the same engine as the Moodle plugins
 
 ## Languages
 
-Python, C, C++, Java, C# and pseudocode (`.alg`, `.pseudo`; `end if`, `<-`, `:=`, `then`, Serbian keywords too).
+Python, JavaScript, TypeScript, C, C++, Java, C# and pseudocode (`.alg`, `.pseudo`; `end if`, `<-`, `:=`, `then`, Serbian keywords too).
+
+JavaScript and TypeScript: functions (also arrow functions in `const f = ...`), `let`/`const`, `if`, `for` (counting loops become For blocks), `for...of`, `while`, `do...while`, `switch`, arrays and `Array(n)`, template strings, `console.log`, `prompt()` / `readlineSync.question()` for input. A ternary or `Math.max`/`Math.min` of two values is drawn as an if/else when it is a whole statement. Not read (kept as a comment with a warning): classes, objects, `push`/`splice` and other array methods, closures, `async`, destructuring.
 
 Also Flowgorithm (`.fprg`) and draw.io (`.drawio`) diagrams: open the file and run Show Flowchart; the diagram is drawn and runs like code (its blocks do not jump to a line, there is none).
 
@@ -21,7 +23,7 @@ the **Problems** panel.
 
 ## How to use
 
-1. Open a Python, C, C++, Java, C# or pseudocode file.
+1. Open a Python, JavaScript, TypeScript, C, C++, Java, C# or pseudocode file.
 2. Run **Algorithm: Show Flowchart** from the Command Palette (type `>` first), from the button in the editor title,
    or from the right-click menu of the editor or of a file in the Explorer.
 3. Edit the code: the flowchart redraws while you type.

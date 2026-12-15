@@ -9,6 +9,7 @@ import {importPseudocode, looksLikePseudo} from '../../moodle-tiny_algorithm/amd
 import {runTests, runProgram, normalize, cleanTest} from '../../moodle-tiny_algorithm/amd/src/tests.js';
 import {importFprg} from '../../moodle-tiny_algorithm/amd/src/flowgorithm.js';
 import {importDrawio} from '../../moodle-tiny_algorithm/amd/src/drawioimport.js';
+import {importJs} from './jsimport.js';
 import {walk} from '../../moodle-tiny_algorithm/amd/src/model.js';
 import {renderFunction, renderProgram, extractModel} from '../../moodle-tiny_algorithm/amd/src/render.js';
 import {STR, setStrings} from '../../moodle-tiny_algorithm/amd/src/strings.js';
@@ -60,8 +61,9 @@ export const estimateComplexity = async(program, sizes = DEFAULT_SIZES) => {
     return {error: null, points, growth: g ? GROWTH[g.key] : null};
 };
 
-const BY_LANGUAGE = {python: 'python', c: 'c', cpp: 'c', java: 'c', csharp: 'c', pseudocode: 'pseudo'};
-const IMPORTERS = {python: importPython, c: importCFamily, pseudo: importPseudocode};
+const BY_LANGUAGE = {python: 'python', c: 'c', cpp: 'c', java: 'c', csharp: 'c', pseudocode: 'pseudo',
+    javascript: 'js', javascriptreact: 'js', typescript: 'js', typescriptreact: 'js'};
+const IMPORTERS = {python: importPython, c: importCFamily, pseudo: importPseudocode, js: importJs};
 
 /**
  * Pick the importer for a VS Code language id; unknown ids are detected from the text.
@@ -87,7 +89,7 @@ export const pickImporter = (languageId, code) => {
  */
 export const convert = (code, languageId) => {
     const kind = pickImporter(languageId, code);
-    return shape(IMPORTERS[kind](code, {name: 'Program', lines: true}), kind);
+    return shape(IMPORTERS[kind](code, {name: 'Program', lines: true, typescript: /^typescript/.test(languageId)}), kind);
 };
 
 /**

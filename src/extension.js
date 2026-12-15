@@ -45,7 +45,7 @@ const applyLanguage = () => {
 };
 
 const DIAGRAM = /\.(fprg|drawio|dio)$/i;
-const supported = (doc) => doc && (['python', 'c', 'cpp', 'java', 'csharp', 'pseudocode', 'plaintext'].includes(doc.languageId) ||
+const supported = (doc) => doc && (['python', 'c', 'cpp', 'java', 'csharp', 'pseudocode', 'plaintext', 'javascript', 'typescript', 'javascriptreact', 'typescriptreact'].includes(doc.languageId) ||
     DIAGRAM.test(doc.fileName));
 const post = (m) => panel && panel.webview.postMessage(m);
 

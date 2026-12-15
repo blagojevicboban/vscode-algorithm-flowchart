@@ -26,7 +26,7 @@ export const EN = {
     notarget: 'No size n found. Put a variable such as n = 10 in the main code, or read n with input.',
     fewpoints: 'not enough points', stepsh: 'steps', toomany: 'too many steps', measuring: 'Measuring...',
     // Messages of the extension.
-    openfile: 'Open a Python, C, C++, Java, C# or pseudocode file, or a Flowgorithm (.fprg) or draw.io file, first.',
+    openfile: 'Open a Python, JavaScript, TypeScript, C, C++, Java, C# or pseudocode file, or a Flowgorithm (.fprg) or draw.io file, first.',
     drawfirst: 'Draw a flowchart first.',
     cannotdraw: 'Cannot draw: ',
     warnings: 'warnings (see Problems)',
@@ -58,7 +58,7 @@ const SR_LT = {
     callsempty: 'Pozivi funkcija se pojavljuju ovde kada se algoritam izvršava.',
     notarget: 'Nije nađena veličina «n». Dodaj promenljivu kao «n = 10» u glavni kod ili učitaj «n» naredbom «input».',
     fewpoints: 'premalo tačaka', stepsh: 'koraka', toomany: 'previše koraka', measuring: 'Merenje...',
-    openfile: 'Prvo otvori fajl sa Python, C, C++, Java, C# kodom ili pseudokodom, ili Flowgorithm («.fprg») ili draw.io fajl.',
+    openfile: 'Prvo otvori fajl sa Python, JavaScript, TypeScript, C, C++, Java, C# kodom ili pseudokodom, ili Flowgorithm («.fprg») ili draw.io fajl.',
     drawfirst: 'Prvo nacrtaj dijagram toka.',
     cannotdraw: 'Ne može da se nacrta: ',
     warnings: 'upozorenja (vidi Problems)',
