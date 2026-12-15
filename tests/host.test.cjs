@@ -18,11 +18,17 @@ const doc = {
     lineAt: (i) => ({range: {line: i}, text: SOURCE[i]}),
 };
 const noop = () => ({dispose() {}});
+let lensProvider = null;
 const files = {};
 const vscode = {
-    Uri: Object.assign(class {}, {file: (p) => ({fsPath: p})}), Range: class {}, Position: class {}, Diagnostic: class {}, ThemeColor: class {},
+    Uri: Object.assign(class {}, {file: (p) => ({fsPath: p})}), Range: class {constructor(...a) { this.args = a; }}, Position: class {},
+    CodeLens: class {constructor(range, command) { this.range = range; this.command = command; }},
+    EventEmitter: class {constructor() { this.event = () => noop(); } fire() {}}, Diagnostic: class {}, ThemeColor: class {},
     ViewColumn: {Beside: 2, One: 1}, DiagnosticSeverity: {Warning: 1}, TextEditorRevealType: {InCenterIfOutsideViewport: 1},
-    languages: {createDiagnosticCollection: () => ({set() {}, clear() {}, dispose() {}})},
+    languages: {
+        createDiagnosticCollection: () => ({set() {}, clear() {}, dispose() {}}),
+        registerCodeLensProvider: (langs, p) => { lensProvider = p; return noop(); },
+    },
     env: {language: 'sr'},
     commands: {registerCommand: (name, fn) => { commands[name] = fn; return {dispose() {}}; }},
     workspace: {
@@ -30,6 +36,7 @@ const vscode = {
         onDidChangeConfiguration: (fn) => { onConfig = fn; return noop(); },
         onDidChangeTextDocument: noop, onDidSaveTextDocument: noop, asRelativePath: (u) => u.fsPath,
         fs: {
+            stat: async (u) => { if (!(u.fsPath in files)) { throw new Error('missing'); } return {}; },
             writeFile: async (u, b) => { files[u.fsPath] = Buffer.from(b).toString('utf8'); },
             readFile: async (u) => { if (!(u.fsPath in files)) { throw new Error('missing'); } return Buffer.from(files[u.fsPath], 'utf8'); },
         },
@@ -172,6 +179,22 @@ test('host: inline values at the end of the lines that ran', async () => {
     await until(viewIs((m) => m.view.state === 'done'));
     assert.deepEqual(decorations.filter((d) => d.inline).pop().list, []);
     config.inlineValues = true;
+});
+
+test('host: lenses above the functions open the panel on that function and run the tests', async () => {
+    const lenses = await lensProvider.provideCodeLenses(doc);
+    const shows = lenses.filter((l) => l.command.command === 'algorithm.showFunction');
+    assert.equal(shows.length, 1, 'a script without functions has one lens, on the first line');
+    assert.equal(shows[0].command.arguments[1], 'Main');
+    assert.ok(lenses.some((l) => l.command.command === 'algorithm.runTests'), 'the tests file exists from the earlier test');
+    config.codeLens = false;
+    assert.deepEqual(await lensProvider.provideCodeLenses(doc), []);
+    config.codeLens = true;
+    const before = posted.length;
+    await commands['algorithm.showFunction'](doc.uri, 'Main');
+    await until(() => posted.slice(before).some((m) => m.type === 'select' && m.name === 'Main'));
+    await commands['algorithm.runTests'](doc.uri);
+    await until(() => posted.slice(before).some((m) => m.type === 'tests'));
 });
 
 test('host: closing the panel stops the worker thread', () => {

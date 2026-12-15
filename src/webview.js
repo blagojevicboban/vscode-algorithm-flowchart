@@ -284,6 +284,11 @@ const showTests = (m) => {
 window.addEventListener('message', (e) => {
   const m = e.data;
   if (m.type === 'tests') { showTests(m); return; }
+  if (m.type === 'select') {
+    const i = fns.findIndex((f) => f.name.toLowerCase() === String(m.name).toLowerCase());
+    if (i >= 0) { sel.selectedIndex = i; show(); }
+    return;
+  }
   if (m.type === 'cursor') { lastCursor = m.line; mark(m.line); return; }
   if (m.type === 'state') { view = m.view; running = m.running; draw(); return; }
   if (m.type === 'complexity') { showComplexity(m); return; }

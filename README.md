@@ -35,6 +35,7 @@ the **Problems** panel.
 | **Run / Pause / Back / Step / Reset** | Runs the algorithm; speed from Slow to Instant; the running block (yellow) and its line are marked, the branch taken is green. **Back** goes one step back (the run is repeated with the same Random numbers and the same input) |
 | Input values | A box under the console: values for the Input blocks, one per line, used before you are asked |
 | Console | Output, and an input field when the algorithm reads a value |
+| CodeLens | Show Flowchart above every function and Run Tests above a file with a tests file (setting `algorithm.codeLens`) |
 | Inline values | The values of the variables at the end of the lines of code while the algorithm runs, like a debugger (setting `algorithm.inlineValues`) |
 | Variables, Trace table | Values at the current step, changed values highlighted; one trace row per change |
 | Call tree | Calls of functions as a tree, returned values, repeated calls in orange (a memory would skip them) |
@@ -63,6 +64,7 @@ the **Problems** panel.
 ## Settings
 
 - `algorithm.liveUpdate` (default on): redraw while typing.
+- `algorithm.codeLens` (default on): show Show Flowchart and Run Tests above the functions.
 - `algorithm.inlineValues` (default on): show the values of the variables at the end of the lines of code while the algorithm runs.
 - `algorithm.language`: `auto` (the display language of VS Code), `en`, `sr_lt` (Srpski) or `sr_cr` (Српски). The panel, the messages and the run errors follow it; the text inside the diagram blocks is the same in every language.
 

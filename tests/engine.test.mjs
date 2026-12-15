@@ -15,6 +15,9 @@ const out3 = join(dir, 'inline.mjs');
 await esbuild.build({entryPoints: ['src/inline.js'], bundle: true, format: 'esm', platform: 'node', outfile: out3, logLevel: 'silent'});
 const out2 = join(dir, 'jsimport.mjs');
 await esbuild.build({entryPoints: ['src/jsimport.js'], bundle: true, format: 'esm', platform: 'node', outfile: out2, logLevel: 'silent'});
+const out4 = join(dir, 'functions.mjs');
+await esbuild.build({entryPoints: ['src/functions.js'], bundle: true, format: 'esm', platform: 'node', outfile: out4, logLevel: 'silent'});
+const bundle = async(name) => pathToFileURL(join(dir, name.replace('.js', '.mjs'))).href;
 
 test('python primes: two functions, svg drawn', () => {
     const r = convert(readFileSync('samples/sum.py', 'utf8'), 'python');
@@ -376,4 +379,14 @@ test('inline values: only the variables a line mentions, long values cut', async
     assert.deepEqual(inline.entries(), [[1, 'i = 1'], [2, 'i = 1']]);
     inline.clear();
     assert.deepEqual(inline.entries(), []);
+});
+
+test('functions: where the functions of a file start, per language', async () => {
+    const {findFunctions} = await import(await bundle('functions.js'));
+    const names = (text, lang) => findFunctions(text, lang).map((f) => f.name + ':' + f.line);
+    assert.deepEqual(names('x = 1\ndef a(n):\n    return n\n\ndef b():\n    pass\n', 'python'), ['a:1', 'b:4']);
+    assert.deepEqual(names('function f(a) {}\nconst g = (x) => x;\nconst h = async y => y;\nif (x) {}\n', 'javascript'), ['f:0', 'g:1', 'h:2']);
+    assert.deepEqual(names('int sum(int a, int b)\n{\n    if (a) {\n    }\n    return a;\n}\nstatic void main(String[] args) {\n', 'java'), ['sum:0', 'main:6']);
+    assert.deepEqual(names('while (x) {}\nfor (int i = 0; i < 3; i++) {}\n', 'c'), []);
+    assert.deepEqual(names('def a(): pass', 'plaintext'), []);
 });

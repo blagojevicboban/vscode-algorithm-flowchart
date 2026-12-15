@@ -7,6 +7,7 @@ const vscode = require('vscode');
 const {convertFile, generate, languages, languageLabels, renderAll, setLanguage, normalize, cleanTest} = require('./engine.js');
 const {Runner} = require('./runner.js');
 const {InlineValues} = require('./inline.js');
+const {findFunctions} = require('./functions.js');
 const {html} = require('./webview.js');
 const {strings, pickLanguage} = require('./i18n.js');
 
@@ -54,6 +55,43 @@ const inlineDeco = vscode.window.createTextEditorDecorationType({
 const inline = new InlineValues();
 
 const post = (m) => panel && panel.webview.postMessage(m);
+
+let pendingSelect = null; // The function the panel should show when it has drawn the file (from a lens).
+let pendingTests = false; // Run the tests when the panel has drawn the file (from a lens).
+const lensChanged = new vscode.EventEmitter();
+
+/**
+ * The lenses above the functions: Show Flowchart for each, and Run Tests at the top when the file has a tests file.
+ */
+const lensProvider = {
+    onDidChangeCodeLenses: lensChanged.event,
+    provideCodeLenses: async(document) => {
+        if (vscode.workspace.getConfiguration('algorithm').get('codeLens') === false || !supported(document) ||
+                document.languageId === 'plaintext') {
+            return [];
+        }
+        const lenses = [];
+        const at = (line) => new vscode.Range(line, 0, line, 0);
+        const funcs = findFunctions(document.getText(), document.languageId);
+        funcs.forEach((f) => lenses.push(new vscode.CodeLens(at(f.line), {
+            title: T.lensshow, command: 'algorithm.showFunction', arguments: [document.uri, f.name],
+        })));
+        if (!funcs.length && document.lineCount > 0) {
+            lenses.push(new vscode.CodeLens(at(0), {title: T.lensshow, command: 'algorithm.showFunction',
+                arguments: [document.uri, 'Main']}));
+        }
+        let hasTests = true;
+        try {
+            await vscode.workspace.fs.stat(vscode.Uri.file(document.fileName + '.tests.json'));
+        } catch (err) {
+            hasTests = false;
+        }
+        if (hasTests) {
+            lenses.push(new vscode.CodeLens(at(0), {title: T.lenstests, command: 'algorithm.runTests', arguments: [document.uri]}));
+        }
+        return lenses;
+    },
+};
 
 /** Show the values of the variables at the end of the lines that ran (setting algorithm.inlineValues). */
 const drawInline = () => {
@@ -220,6 +258,7 @@ const addTest = async() => {
     const expected = await runner.call('expected', {inputs});
     kept.push({name: `${T.testname} ${kept.length + 1}`, inputs, expected});
     await vscode.workspace.fs.writeFile(testsUri(), Buffer.from(JSON.stringify(kept, null, 2) + '\n', 'utf8'));
+    lensChanged.fire();
     await runAllTests();
 };
 
@@ -256,6 +295,14 @@ const refresh = async(force) => {
     }));
     const status = result.warnings.length ? `${result.warnings.length} ${T.warnings}` : '';
     post({type: 'update', functions: result.functions, status, blocks: result.blocks});
+    if (pendingSelect) {
+        post({type: 'select', name: pendingSelect});
+        pendingSelect = null;
+    }
+    if (pendingTests) {
+        pendingTests = false;
+        runAllTests();
+    }
     decorate(null);
 };
 
@@ -448,6 +495,17 @@ exports.activate = (context) => {
         vscode.commands.registerCommand('algorithm.showFlowchart', show),
         vscode.commands.registerCommand('algorithm.exportSvg', exportSvg),
         vscode.commands.registerCommand('algorithm.generateCode', generateCode),
+        vscode.commands.registerCommand('algorithm.showFunction', async(uri, name) => {
+            pendingSelect = name;
+            await show(uri);
+        }),
+        vscode.commands.registerCommand('algorithm.runTests', async(uri) => {
+            pendingTests = true;
+            await show(uri);
+        }),
+        vscode.languages.registerCodeLensProvider(
+            ['python', 'c', 'cpp', 'java', 'csharp', 'javascript', 'typescript', 'javascriptreact', 'typescriptreact'], lensProvider),
+        lensChanged,
         vscode.workspace.onDidChangeTextDocument((e) => {
             if (source && e.document === source && vscode.workspace.getConfiguration('algorithm').get('liveUpdate')) {
                 schedule();
