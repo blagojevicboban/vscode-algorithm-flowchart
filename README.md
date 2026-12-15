@@ -15,7 +15,7 @@ Python, JavaScript, TypeScript, C, C++, Java, C# and pseudocode (`.alg`, `.pseud
 
 JavaScript and TypeScript: functions (also arrow functions in `const f = ...`), `let`/`const`, `if`, `for` (counting loops become For blocks), `for...of`, `while`, `do...while`, `switch`, arrays and `Array(n)`, template strings, `console.log`, `prompt()` / `readlineSync.question()` for input. A ternary or `Math.max`/`Math.min` of two values is drawn as an if/else when it is a whole statement. `let a = []` with `a.push(x)` makes an array that grows. Not read (kept as a comment with a warning): classes, objects, `splice` and other array methods, closures, `async`, destructuring.
 
-Also Flowgorithm (`.fprg`) and draw.io (`.drawio`) diagrams: open the file and run Show Flowchart; the diagram is drawn and runs like code (its blocks do not jump to a line, there is none).
+Also Flowgorithm (`.fprg`) and draw.io (`.drawio`) diagrams: open the file and run Show Flowchart; the diagram is drawn and runs like code (its blocks do not jump to a line, there is none). A draw.io file with several pages opens its first page.
 
 The importer understands the basic part of a language: variables, arrays, loops, conditions, functions, input and output.
 Anything it does not understand (classes, libraries, templates) is kept as a comment block and listed as a warning in
@@ -35,8 +35,6 @@ the **Problems** panel.
 | **Run / Pause / Back / Step / Reset** | Runs the algorithm; speed from Slow to Instant; the running block (yellow) and its line are marked, the branch taken is green. **Back** goes one step back (the run is repeated with the same Random numbers and the same input) |
 | Input values | A box under the console: values for the Input blocks, one per line, used before you are asked |
 | Console | Output, and an input field when the algorithm reads a value |
-| Export to Flowgorithm | The algorithm as a `.fprg` file; opens again here and in Flowgorithm |
-| Export to draw.io | Every function as a page of a `.drawio` file, arrows glued to the boxes; opens again here |
 | CodeLens | Show Flowchart above every function and Run Tests above a file with a tests file (setting `algorithm.codeLens`) |
 | Inline values | The values of the variables at the end of the lines of code while the algorithm runs, like a debugger (setting `algorithm.inlineValues`) |
 | Variables, Trace table | Values at the current step, changed values highlighted; one trace row per change |
@@ -45,7 +43,7 @@ the **Problems** panel.
 | **Complexity** | Counts the steps for several sizes `n` and names the growth: O(1), O(log n), O(n), O(n log n), O(n²), O(n³). The size is a variable such as `n = 10` or the first input |
 | **Tests** | Runs the algorithm on the test cases in `<file>.tests.json` next to the code: `[{"name": "sum of 4", "inputs": "4", "expected": "10"}]` (inputs one value per line). Shows PASS or FAIL and the expected and actual output of a failure; "Add this run as a test" saves a finished run as a new test |
 | **Generate Code in Another Language** | Writes the same algorithm in Python, C, C++, Java, C#, JavaScript, TypeScript, PHP, Pascal or pseudocode |
-| **Export Flowchart as SVG** | Saves every function in one SVG with the algorithm inside: [Moodle](https://github.com/blagojevicboban/moodle-tiny_algorithm) (tiny_algorithm) opens it again for editing |
+| **Export** | **SVG**: every function in one picture with the algorithm inside, [Moodle](https://github.com/blagojevicboban/moodle-tiny_algorithm) (tiny_algorithm) opens it again for editing. **draw.io**: a `.drawio` file, one page per function, arrows glued to the boxes. **Flowgorithm**: a `.fprg` file; what Flowgorithm cannot express exactly is listed after saving. draw.io and Flowgorithm files open again here |
 
 ### Arrays, calls and complexity
 
@@ -62,6 +60,8 @@ the **Problems** panel.
 - `Algorithm: Show Flowchart`
 - `Algorithm: Generate Code in Another Language`
 - `Algorithm: Export Flowchart as SVG`
+- `Algorithm: Export Flowchart as draw.io`
+- `Algorithm: Export Flowchart as Flowgorithm`
 
 ## Settings
 

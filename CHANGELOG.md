@@ -23,7 +23,7 @@
 ## 0.6.0
 
 - **JavaScript and TypeScript:** the flowchart of `.js`, `.mjs`, `.jsx`, `.ts` and `.tsx` files. The code is parsed (acorn), written as Python text with a table of source lines, and read by the Python importer of the Moodle plugin, so the types come from the values and every block jumps to its JavaScript line. TypeScript types (annotations, `as`, `interface`, `type`) are removed first.
-- Read: functions and arrow functions, `let`/`const`, `if`, `for`, `for...of`, `while`, `do...while`, `switch`, arrays, `Array(n)`, matrices with `Array.from`, template strings, `console.log`, `prompt()`, ternary and `Math.max`/`Math.min` as a whole statement. Anything else (classes, objects, `push`, closures) is kept as a comment and listed in Problems with the JavaScript text.
+- Read: functions and arrow functions, `let`/`const`, `if`, `for`, `for...of`, `while`, `do...while`, `switch`, arrays, `Array(n)`, matrices with `Array.from`, template strings, `console.log`, `prompt()`, ternary and `Math.max`/`Math.min` as a whole statement. Anything else (classes, objects, array methods other than `push`, closures) is kept as a comment and listed in Problems with the JavaScript text.
 - Samples: `samples/sum.js`, `samples/sum.ts`.
 
 ## 0.5.0
