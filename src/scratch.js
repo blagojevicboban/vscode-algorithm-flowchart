@@ -1,13 +1,15 @@
 /**
  * The algorithm as a Scratch 3 project (.sb3): Main under the green flag, the other functions as My Blocks.
  * Variables, arrays (lists), say and ask, if, loops, the operators and the math functions are exported; what Scratch cannot say
- * is left out and listed as a warning (matrices, return values, break and continue, records, files, turtle).
+ * is left out and listed as a warning (matrices, break and continue, records, files, turtle). A function's result goes into the
+ * variable "return value".
  *
  * @license GPL-3.0-or-later
  */
 import {createHash} from 'node:crypto';
 import {parseExpr} from '../../moodle-tiny_algorithm/amd/src/expr.js';
 
+const RESULT = 'return value';
 const NUM = 4;
 const TEXT = 10;
 const MATHOP = {sqrt: 'sqrt', abs: 'abs', floor: 'floor', ceil: 'ceiling', ceiling: 'ceiling', sin: 'sin', cos: 'cos', tan: 'tan',
@@ -84,6 +86,9 @@ export const exportScratch = (program, warnings = []) => {
     const lists = new Map(); // Name to id (the arrays).
     let counter = 0;
     let params = new Set();
+    let pre = null; // The blocks that must run before the statement being built (calls whose result it uses).
+    let current = null; // The function being built.
+    let temps = 0;
     const warn = (msg) => {
         if (!warnings.includes(msg)) {
             warnings.push(msg);
@@ -196,8 +201,35 @@ export const exportScratch = (program, warnings = []) => {
             const top = op2('operator_subtract', expr(args[0]), lit(1), ['NUM1', 'NUM2']);
             return {block: make('operator_random', {FROM: lit(0), TO: top})};
         }
-        warn(`The call ${name}(...) as a value has no counterpart in Scratch (blocks do not return values); it is exported as 0.`);
+        const target = program.functions.find((f) => f.name === name);
+        if (target && pre) {
+            // A function that returns a value: call it, keep the result (the variable "return value") in a variable of its own.
+            if (current === target || program.functions.some((f) => f === current && f.name === name)) {
+                warn('Scratch variables are shared by all calls: a recursive function that returns a value can give wrong results.');
+            }
+            const temp = `result ${name} ${++temps}`;
+            const read = {block: make('data_variable', {}, {VARIABLE: [RESULT, variable(RESULT)]})};
+            pre.push(makeCall(target, args), set(temp, read));
+            return {block: make('data_variable', {}, {VARIABLE: [temp, variable(temp)]})};
+        }
+        warn(`The call ${name}(...) as a value cannot be exported here (in a loop condition); it is exported as 0.`);
         return lit(0);
+    };
+    const cond = (text) => {
+        const keep = pre;
+        pre = null; // A condition of a loop is evaluated again every time: nothing can be put before it.
+        const r = parse(text);
+        pre = keep;
+        return r;
+    };
+    const makeCall = (target, args) => {
+        const ids = target.params.map((p) => `a_${target.name}_${p.name}`);
+        const inputs = {};
+        ids.forEach((id, i) => {
+            inputs[id] = args[i] ? expr(args[i]) : lit('');
+        });
+        return make('procedures_call', inputs, {}, {mutation: {tagName: 'mutation', children: [], proccode: proccode(target),
+            argumentids: JSON.stringify(ids), warp: 'false'}});
     };
     const parse = (text) => {
         try {
@@ -276,10 +308,10 @@ export const exportScratch = (program, warnings = []) => {
             }
             return [make('control_if', withSub(cond, 'SUBSTACK', b.then))];
         },
-        'while': (b) => [make('control_repeat_until', withSub({CONDITION: not(parse(b.cond))}, 'SUBSTACK', b.body))],
+        'while': (b) => [make('control_repeat_until', withSub({CONDITION: not(cond(b.cond))}, 'SUBSTACK', b.body))],
         dowhile: (b) => {
             // The body runs once, then while the condition holds (the body is written twice).
-            const again = make('control_repeat_until', withSub({CONDITION: not(parse(b.cond))}, 'SUBSTACK', b.body));
+            const again = make('control_repeat_until', withSub({CONDITION: not(cond(b.cond))}, 'SUBSTACK', b.body));
             return [...b.body.flatMap(statement), again];
         },
         'for': (b) => {
@@ -287,8 +319,8 @@ export const exportScratch = (program, warnings = []) => {
             const step = String(b.step === undefined || b.step === '' ? '1' : b.step);
             const down = /^\s*-/.test(step);
             const read = () => parse(name);
-            const stop = down ? op2('operator_lt', read(), parse(b.end), ['OPERAND1', 'OPERAND2'], TEXT, true) :
-                op2('operator_gt', read(), parse(b.end), ['OPERAND1', 'OPERAND2'], TEXT, true);
+            const stop = down ? op2('operator_lt', read(), cond(b.end), ['OPERAND1', 'OPERAND2'], TEXT, true) :
+                op2('operator_gt', read(), cond(b.end), ['OPERAND1', 'OPERAND2'], TEXT, true);
             const change = make('data_changevariableby', {VALUE: parse(step)}, {VARIABLE: [name, variable(name)]});
             const inner = b.body.flatMap(statement);
             const chain = [...inner, change];
@@ -320,17 +352,13 @@ export const exportScratch = (program, warnings = []) => {
                 warn(`The call ${ast.name}(...) is not exported (only your own functions can be called).`);
                 return [];
             }
-            const ids = target.params.map((p) => `a_${target.name}_${p.name}`);
-            const inputs = {};
-            ids.forEach((id, i) => {
-                inputs[id] = ast.args[i] ? expr(ast.args[i]) : lit('');
-            });
-            return [make('procedures_call', inputs, {}, {mutation: {tagName: 'mutation', children: [], proccode: proccode(target),
-                argumentids: JSON.stringify(ids), warp: 'false'}})];
+            return [makeCall(target, ast.args)];
         },
         'return': (b) => {
-            warn('Return has no counterpart in Scratch (blocks do not return values); it is left out.');
-            return b.expr ? [] : [];
+            // The value goes into the variable "return value", then the script of the function stops.
+            const stop = make('control_stop', {}, {STOP_OPTION: ['this script', null]}, {mutation: {tagName: 'mutation', children: [],
+                hasnext: 'false'}});
+            return b.expr && String(b.expr).trim() ? [set(RESULT, parse(b.expr)), stop] : [stop];
         },
         'break': () => {
             warn('Break and Continue have no counterpart in Scratch; they are left out.');
@@ -358,7 +386,12 @@ export const exportScratch = (program, warnings = []) => {
             warn(`The block type ${b.type} has no counterpart in Scratch; it is left out.`);
             return [];
         }
-        return h(b);
+        const outer = pre;
+        pre = [];
+        const made = h(b);
+        const before = pre;
+        pre = outer;
+        return [...before, ...made];
     };
     const proccode = (f) => [f.name, ...f.params.map(() => '%s')].join(' ');
 
@@ -372,6 +405,7 @@ export const exportScratch = (program, warnings = []) => {
     const main = program.functions.find((f) => f.name === 'Main') || program.functions[0];
     for (const f of program.functions) {
         params = new Set(f.params.map((p) => p.name));
+        current = f;
         if (f === main) {
             const flag = make('event_whenflagclicked');
             const first = stack(f.body);

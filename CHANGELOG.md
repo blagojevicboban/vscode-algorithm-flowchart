@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.7
+
+- **Scratch export: functions that return a value.** `return x` stores x in the variable "return value" and stops the script of the block; a call used in an expression (also several, also in arguments) is made before the statement and its result is kept in a variable of its own. A recursive function that returns a value gets a warning: Scratch variables are shared by all calls, so the result can be wrong. A call in a loop condition is still not exported.
+
 ## 0.12.6
 
 - README: all screenshots made again with the current panel (white background across the width, the F branch of an If with its horizontal run, one arrow where branches meet).

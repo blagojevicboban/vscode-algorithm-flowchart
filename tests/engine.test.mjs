@@ -454,3 +454,27 @@ test('Scratch export: an array becomes a list (declare, element read and write, 
         assert.ok(ops.includes(op), op);
     }
 });
+
+test('Scratch export: a function with a result (call, return value variable, stop)', async () => {
+    const eng = await import(pathToFileURL(out).href);
+    const r = eng.convert('def sq(a):\n    return a * a\n\nn = int(input())\nprint(sq(n) + 1)\n', 'python');
+    const warnings = [];
+    const bytes = eng.exportScratch(r.program, warnings);
+    assert.deepEqual(warnings, []);
+    const {unzipEntry} = await import(pathToFileURL(join(dir, 'scratchzip.mjs')).href);
+    const project = JSON.parse(new TextDecoder().decode(await unzipEntry(new Uint8Array(bytes), 'project.json')));
+    const blocks = Object.values(project.targets[1].blocks);
+    const ops = blocks.map((b) => b.opcode);
+    for (const op of ['procedures_definition', 'procedures_call', 'control_stop', 'looks_say']) {
+        assert.ok(ops.includes(op), op);
+    }
+    const names = Object.values(project.targets[1].variables).map((v) => v[0]);
+    assert.ok(names.includes('return value') && names.some((n) => /^result sq/.test(n)), names.join());
+    // The call comes before the say block in the script.
+    const flag = blocks.find((b) => b.opcode === 'event_whenflagclicked');
+    const order = [];
+    for (let id = flag.next; id; id = project.targets[1].blocks[id].next) {
+        order.push(project.targets[1].blocks[id].opcode);
+    }
+    assert.ok(order.indexOf('procedures_call') < order.indexOf('looks_say'), order.join());
+});
