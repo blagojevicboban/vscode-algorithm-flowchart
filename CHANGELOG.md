@@ -2,6 +2,8 @@
 
 ## 0.12.10
 
+- Tests of the host for the four exports (SVG, draw.io, Flowgorithm, Scratch): the files written, a cancelled dialog writes nothing, and the warning of the Scratch export is shown in the language of the panel.
+
 - The warnings of the Scratch export are translated (English, Serbian Latin and Cyrillic).
 - Open VSX: a workflow that publishes a version tag to open-vsx.org (needs the secret `OVSX_PAT`), and badges in the README.
 

@@ -20,6 +20,9 @@ const doc = {
 const noop = () => ({dispose() {}});
 let lensProvider = null;
 const files = {};
+const raw = {}; // The bytes of what was written (a Scratch project is binary).
+let saveAs = null; // What the save dialog answers.
+const warned = [];
 const vscode = {
     Uri: Object.assign(class {}, {file: (p) => ({fsPath: p})}), Range: class {constructor(...a) { this.args = a; }}, Position: class {},
     CodeLens: class {constructor(range, command) { this.range = range; this.command = command; }},
@@ -37,7 +40,7 @@ const vscode = {
         onDidChangeTextDocument: noop, onDidSaveTextDocument: noop, asRelativePath: (u) => u.fsPath,
         fs: {
             stat: async (u) => { if (!(u.fsPath in files)) { throw new Error('missing'); } return {}; },
-            writeFile: async (u, b) => { files[u.fsPath] = Buffer.from(b).toString('utf8'); },
+            writeFile: async (u, b) => { raw[u.fsPath] = Buffer.from(b); files[u.fsPath] = Buffer.from(b).toString('utf8'); },
             readFile: async (u) => { if (!(u.fsPath in files)) { throw new Error('missing'); } return Buffer.from(files[u.fsPath], 'utf8'); },
         },
     },
@@ -46,7 +49,8 @@ const vscode = {
         activeTextEditor: {document: doc},
         visibleTextEditors: [{document: doc, setDecorations: (type, list) => decorations.push({inline: Boolean(type.opts && type.opts.after), list}), revealRange() {}}],
         onDidChangeTextEditorSelection: noop, onDidChangeActiveTextEditor: noop,
-        showInformationMessage: () => {}, showErrorMessage: () => {},
+        showInformationMessage: () => {}, showErrorMessage: () => {}, showWarningMessage: (m) => { warned.push(m); },
+        showSaveDialog: async () => saveAs,
         createWebviewPanel: () => ({
             webview: {html: '', postMessage: (m) => { posted.push(m); }, onDidReceiveMessage: (fn) => { onMessage = fn; return noop(); }},
             onDidDispose: (fn) => { onDispose = fn; return noop(); }, reveal() {},
@@ -195,6 +199,51 @@ test('host: lenses above the functions open the panel on that function and run t
     await until(() => posted.slice(before).some((m) => m.type === 'select' && m.name === 'Main'));
     await commands['algorithm.runTests'](doc.uri);
     await until(() => posted.slice(before).some((m) => m.type === 'tests'));
+});
+
+test('host: the exports write SVG, draw.io, Flowgorithm and Scratch files, and a cancelled dialog writes nothing', async () => {
+    const asks = [['algorithm.exportSvg', 'a.svg'], ['algorithm.exportDrawio', 'a.drawio'], ['algorithm.exportFlowgorithm', 'a.fprg'],
+        ['algorithm.exportScratch', 'a.sb3']];
+    // Cancelled: no file.
+    saveAs = undefined;
+    for (const [command, name] of asks) {
+        await commands[command]();
+        assert.equal(raw[name], undefined, `${command} cancelled`);
+    }
+    for (const [command, name] of asks) {
+        saveAs = {fsPath: name};
+        await commands[command]();
+        assert.ok(raw[name] && raw[name].length > 100, `${command} wrote ${name}`);
+    }
+    assert.match(files['a.svg'], /^<svg /);
+    assert.match(files['a.svg'], /<metadata id="algorithm-model">/, 'the model is inside, Moodle opens it again');
+    assert.match(files['a.drawio'], /^<mxfile/);
+    assert.match(files['a.drawio'], /<diagram /);
+    assert.match(files['a.fprg'], /^<\?xml/);
+    assert.match(files['a.fprg'], /<flowgorithm /);
+    assert.equal(raw['a.sb3'].subarray(0, 2).toString(), 'PK', 'a zip');
+    assert.ok(raw['a.sb3'].includes('project.json'));
+    assert.deepEqual(warned, [], 'nothing to warn about in this program');
+    saveAs = null;
+});
+
+test('host: what Scratch cannot express is told in a message, in the language of the panel (Serbian here)', async () => {
+    const saved = SOURCE.slice();
+    SOURCE.splice(0, SOURCE.length, 'print(2 ** 3)', '');
+    const before = posted.length;
+    await commands['algorithm.showFlowchart']();
+    await until(() => posted.slice(before).some((m) => m.type === 'update'));
+    saveAs = {fsPath: 'b.sb3'};
+    await commands['algorithm.exportScratch']();
+    assert.equal(warned.length, 1);
+    assert.match(warned[0], /Stepen/, warned[0]);
+    // A draw.io export of the same program still works.
+    saveAs = {fsPath: 'b.drawio'};
+    await commands['algorithm.exportDrawio']();
+    assert.ok(raw['b.drawio'].length > 100);
+    saveAs = null;
+    SOURCE.splice(0, SOURCE.length, ...saved);
+    await commands['algorithm.showFlowchart']();
 });
 
 test('host: closing the panel stops the worker thread', () => {
