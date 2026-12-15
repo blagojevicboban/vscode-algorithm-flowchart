@@ -1,0 +1,47 @@
+name: Publish to Open VSX
+
+# Runs on a version tag (v0.12.10) or by hand. Needs the repository secret OVSX_PAT (a token of open-vsx.org);
+# without it the package is built and tested and the publish step is skipped.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      # The engine is imported from the sibling repository (../moodle-tiny_algorithm).
+      - uses: actions/checkout@v4
+        with:
+          path: vscode-algorithm-flowchart
+      - uses: actions/checkout@v4
+        with:
+          repository: blagojevicboban/moodle-tiny_algorithm
+          path: moodle-tiny_algorithm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: vscode-algorithm-flowchart
+      - run: npm test
+        working-directory: vscode-algorithm-flowchart
+      - name: The tag matches the version of the extension
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: vscode-algorithm-flowchart
+        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: npx @vscode/vsce package
+        working-directory: vscode-algorithm-flowchart
+      - name: Publish
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        working-directory: vscode-algorithm-flowchart
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "OVSX_PAT is not set: the package is built, not published."
+          else
+            npx ovsx publish ./*.vsix -p "$OVSX_PAT"
+          fi

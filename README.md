@@ -1,5 +1,8 @@
 # Algorithm Flowchart for VS Code
 
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/blagojevicboban.algorithm-flowchart?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=blagojevicboban.algorithm-flowchart)
+[![Open VSX](https://img.shields.io/open-vsx/v/blagojevicboban/algorithm-flowchart?label=Open%20VSX)](https://open-vsx.org/extension/blagojevicboban/algorithm-flowchart)
+
 Draws a **flowchart** for the code in your editor and **runs it step by step**. Made for teaching and learning
 algorithms: you see which block runs, the variables, the output, the calls and the arrays.
 

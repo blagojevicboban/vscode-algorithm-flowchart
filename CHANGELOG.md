@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Open VSX: a workflow that publishes a version tag to open-vsx.org (needs the secret `OVSX_PAT`), and badges in the README.
+
 ## 0.12.9
 
 - **Scratch export: matrices.** A two-dimensional array becomes one list, row after row (the element `m[i, j]` is item `i * columns + j + 1`). Only records are still left out.
