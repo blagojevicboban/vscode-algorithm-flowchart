@@ -7,6 +7,8 @@ import {importPython} from '../../moodle-tiny_algorithm/amd/src/codeimport.js';
 import {detectCodeLang, importCFamily} from '../../moodle-tiny_algorithm/amd/src/codeimport_c.js';
 import {importPseudocode, looksLikePseudo} from '../../moodle-tiny_algorithm/amd/src/codeimport_pseudo.js';
 import {runTests, runProgram, normalize, cleanTest} from '../../moodle-tiny_algorithm/amd/src/tests.js';
+import {importFprg} from '../../moodle-tiny_algorithm/amd/src/flowgorithm.js';
+import {importDrawio} from '../../moodle-tiny_algorithm/amd/src/drawioimport.js';
 import {walk} from '../../moodle-tiny_algorithm/amd/src/model.js';
 import {renderFunction, renderProgram, extractModel} from '../../moodle-tiny_algorithm/amd/src/render.js';
 import {STR, setStrings} from '../../moodle-tiny_algorithm/amd/src/strings.js';
@@ -85,7 +87,32 @@ export const pickImporter = (languageId, code) => {
  */
 export const convert = (code, languageId) => {
     const kind = pickImporter(languageId, code);
-    const result = IMPORTERS[kind](code, {name: 'Program', lines: true});
+    return shape(IMPORTERS[kind](code, {name: 'Program', lines: true}), kind);
+};
+
+/**
+ * Convert a file: a Flowgorithm (.fprg) or draw.io (.drawio) diagram, or source code like convert().
+ * A diagram has no source lines, so its blocks do not jump to a line of code.
+ *
+ * @param {string} code the text of the file
+ * @param {string} languageId VS Code language id
+ * @param {string} [fileName]
+ * @returns {Promise<object>} the same as convert()
+ */
+export const convertFile = async(code, languageId, fileName = '') => {
+    const asWarnings = (list) => (list || []).map((w) => (typeof w === 'string' ? {line: 1, text: w} : w));
+    if (/\.fprg$/i.test(fileName)) {
+        const r = importFprg(code);
+        return shape({program: r.program, warnings: asWarnings(r.warnings)}, 'fprg');
+    }
+    if (/\.(drawio|dio)$/i.test(fileName)) {
+        const r = await importDrawio(code, {name: 'Program'});
+        return shape({program: r.program, warnings: asWarnings(r.warnings), blocks: r.blocks}, 'drawio');
+    }
+    return convert(code, languageId);
+};
+
+const shape = (result, kind) => {
     const functions = result.program.functions
         .filter((fn) => fn.body && fn.body.length)
         .map((fn) => {
@@ -101,5 +128,6 @@ export const convert = (code, languageId) => {
             });
             return {name: fn.name, svg: r.svg, width: r.width, height: r.height, lines, ids};
         });
-    return {program: result.program, functions, warnings: result.warnings || [], blocks: result.blocks || 0, kind};
+    const blocks = result.blocks || functions.reduce((sum, f) => sum + f.ids.length, 0);
+    return {program: result.program, functions, warnings: result.warnings || [], blocks, kind};
 };

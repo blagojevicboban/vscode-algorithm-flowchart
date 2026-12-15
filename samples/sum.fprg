@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<flowgorithm fileversion="3.0">
+  <attributes>
+    <attribute name="name" value="Program"/>
+  </attributes>
+  <function name="Main" type="None" variable="">
+    <parameters>
+    </parameters>
+    <body>
+      <declare name="n, s, i" type="Integer" array="False" size=""/>
+      <input variable="n"/>
+      <assign variable="s" expression="0"/>
+      <for variable="i" start="1" end="n" direction="inc" step="1">
+        <assign variable="s" expression="s + i"/>
+      </for>
+      <output expression="s" newline="True"/>
+    </body>
+  </function>
+</flowgorithm>

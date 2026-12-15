@@ -4,7 +4,7 @@
  * @license GPL-3.0-or-later
  */
 const vscode = require('vscode');
-const {convert, Session, estimateComplexity, generate, languages, languageLabels, renderAll, setLanguage, runTests, runProgram, normalize, cleanTest} = require('./engine.js');
+const {convert, convertFile, Session, estimateComplexity, generate, languages, languageLabels, renderAll, setLanguage, runTests, runProgram, normalize, cleanTest} = require('./engine.js');
 const {html} = require('./webview.js');
 const {strings, pickLanguage} = require('./i18n.js');
 
@@ -36,7 +36,9 @@ const applyLanguage = () => {
     T = strings(code);
 };
 
-const supported = (doc) => doc && ['python', 'c', 'cpp', 'java', 'csharp', 'pseudocode', 'plaintext'].includes(doc.languageId);
+const DIAGRAM = /\.(fprg|drawio|dio)$/i;
+const supported = (doc) => doc && (['python', 'c', 'cpp', 'java', 'csharp', 'pseudocode', 'plaintext'].includes(doc.languageId) ||
+    DIAGRAM.test(doc.fileName));
 const post = (m) => panel && panel.webview.postMessage(m);
 
 const decorate = (view) => {
@@ -163,7 +165,7 @@ const addTest = async() => {
     await runAllTests();
 };
 
-const refresh = (force) => {
+const refresh = async(force) => {
     if (!panel || !source) {
         return;
     }
@@ -175,10 +177,13 @@ const refresh = (force) => {
     lastText = text;
     let result;
     try {
-        result = convert(text, doc.languageId);
+        result = await convertFile(text, doc.languageId, doc.fileName);
     } catch (err) {
         post({type: 'update', functions: [], status: T.cannotdraw + err.message});
         return;
+    }
+    if (lastText !== text || source !== doc) {
+        return; // The text changed while a diagram was being read.
     }
     stopRun();
     session = null;
@@ -327,7 +332,7 @@ const generateCode = async(uri) => {
             vscode.window.showInformationMessage(T.openfile);
             return;
         }
-        prog = convert(doc.getText(), doc.languageId).program;
+        prog = (await convertFile(doc.getText(), doc.languageId, doc.fileName)).program;
     }
     const pick = await vscode.window.showQuickPick(languages.map((id) => ({label: languageLabels[id], id})),
         {placeHolder: T.generatein});

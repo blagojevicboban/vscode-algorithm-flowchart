@@ -260,3 +260,21 @@ test('test cases: pass, fail, input values, an endless loop is stopped', async (
     const loop = convert('x = 1\nwhile x > 0:\n    x = x + 1\n', 'python').program;
     assert.ok(runTests(loop, [{inputs: '', expected: ''}])[0].error, 'step limit stops the loop');
 });
+
+test('Flowgorithm and draw.io files open as flowcharts and run', async() => {
+    const {convertFile, Session} = await import(pathToFileURL(out).href);
+    for (const name of ['samples/sum.fprg', 'samples/sum.drawio']) {
+        const r = await convertFile(readFileSync(name, 'utf8'), 'plaintext', name);
+        assert.ok(r.functions.length >= 1 && r.blocks > 3, name);
+        assert.match(r.functions[0].svg, /^<svg /);
+        const ses = new Session(r.program, {inputs: ['4']});
+        let v = ses.step();
+        while (v.state === 'running') {
+            v = ses.step();
+        }
+        assert.equal(v.state, 'done', name);
+        assert.match(v.out, /10\n$/, name);
+    }
+    // Other files still go through the code importers.
+    assert.equal((await convertFile('print(1)\n', 'python', 'a.py')).kind, 'python');
+});

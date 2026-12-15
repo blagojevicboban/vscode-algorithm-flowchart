@@ -56,6 +56,7 @@ test('host: panel opens in Serbian (display language sr), draws and runs, goes b
     ext.activate({subscriptions: []});
     await commands['algorithm.showFlowchart']();
     onMessage({type: 'ready'});
+    await new Promise((r) => setTimeout(r, 30));
     const update = last('update');
     assert.ok(update && update.functions.length === 1 && update.blocks > 3);
     // Values in advance, then Run in the instant speed finishes the program.

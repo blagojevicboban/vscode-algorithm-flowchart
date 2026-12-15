@@ -13,6 +13,8 @@ It uses the same engine as the Moodle plugins
 
 Python, C, C++, Java, C# and pseudocode (`.alg`, `.pseudo`; `end if`, `<-`, `:=`, `then`, Serbian keywords too).
 
+Also Flowgorithm (`.fprg`) and draw.io (`.drawio`) diagrams: open the file and run Show Flowchart; the diagram is drawn and runs like code (its blocks do not jump to a line, there is none).
+
 The importer understands the basic part of a language: variables, arrays, loops, conditions, functions, input and output.
 Anything it does not understand (classes, libraries, templates) is kept as a comment block and listed as a warning in
 the **Problems** panel.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- **Flowgorithm and draw.io files:** open a `.fprg` or `.drawio` file and use Show Flowchart: the diagram is imported (same importers as the Moodle plugin), drawn, and runs with Run, Step and Back. Generate Code in Another Language works too. A diagram has no source lines, so its blocks do not jump to a line of code.
+- Samples: `samples/sum.fprg`, `samples/sum.drawio`.
+
 ## 0.3.0
 
 - **Tests:** the Tests button runs the algorithm on the test cases in the file next to the code (`<file>.tests.json`, an array of `{name, inputs, expected}`; `inputs` one value per line). Each test shows PASS or FAIL, and for a failure the expected and the actual output. A step limit stops endless loops.
