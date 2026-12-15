@@ -1,0 +1,83 @@
+/**
+ * Bridge to the engine of tiny_algorithm (imported from the sibling plugin repository, not copied).
+ *
+ * @license GPL-3.0-or-later
+ */
+import {importPython} from '../../moodle-tiny_algorithm/amd/src/codeimport.js';
+import {detectCodeLang, importCFamily} from '../../moodle-tiny_algorithm/amd/src/codeimport_c.js';
+import {importPseudocode, looksLikePseudo} from '../../moodle-tiny_algorithm/amd/src/codeimport_pseudo.js';
+import {walk} from '../../moodle-tiny_algorithm/amd/src/model.js';
+import {renderFunction} from '../../moodle-tiny_algorithm/amd/src/render.js';
+
+import {generate, languages, languageLabels} from '../../moodle-tiny_algorithm/amd/src/codegen.js';
+import {DEFAULT_SIZES, classify, measure, sizeTargets} from '../../moodle-tiny_algorithm/amd/src/complexity.js';
+
+export {Session} from './session.js';
+export {generate, languages, languageLabels};
+
+const GROWTH = {o1: 'O(1)', ologn: 'O(log n)', on: 'O(n)', onlogn: 'O(n log n)', on2: 'O(n\u00b2)', on3: 'O(n\u00b3)'};
+
+/**
+ * Count the steps of the algorithm for several sizes n and name the growth.
+ *
+ * @param {object} program
+ * @param {number[]} [sizes]
+ * @returns {Promise<{error: ?string, points: Array, growth: ?string}>}
+ */
+export const estimateComplexity = async(program, sizes = DEFAULT_SIZES) => {
+    const targets = sizeTargets(program);
+    if (!targets.length) {
+        return {error: 'notarget', points: [], growth: null};
+    }
+    // Yield to the event loop now and then, so the editor stays alive.
+    const pause = () => new Promise((resolve) => setImmediate(resolve));
+    const points = await measure(program, targets[0], sizes, {pause});
+    const g = classify(points);
+    return {error: null, points, growth: g ? GROWTH[g.key] : null};
+};
+
+const BY_LANGUAGE = {python: 'python', c: 'c', cpp: 'c', java: 'c', csharp: 'c', pseudocode: 'pseudo'};
+const IMPORTERS = {python: importPython, c: importCFamily, pseudo: importPseudocode};
+
+/**
+ * Pick the importer for a VS Code language id; unknown ids are detected from the text.
+ *
+ * @param {string} languageId
+ * @param {string} code
+ * @returns {string} python|c|pseudo
+ */
+export const pickImporter = (languageId, code) => {
+    if (BY_LANGUAGE[languageId]) {
+        return BY_LANGUAGE[languageId];
+    }
+    const picked = detectCodeLang(code);
+    return picked === 'python' && looksLikePseudo(code) ? 'pseudo' : picked;
+};
+
+/**
+ * Convert source code to flowcharts.
+ *
+ * @param {string} code
+ * @param {string} languageId VS Code language id
+ * @returns {{functions: Array<{name: string, svg: string, width: number, height: number}>, warnings: Array, blocks: number}}
+ */
+export const convert = (code, languageId) => {
+    const kind = pickImporter(languageId, code);
+    const result = IMPORTERS[kind](code, {name: 'Program', lines: true});
+    const functions = result.program.functions
+        .filter((fn) => fn.body && fn.body.length)
+        .map((fn) => {
+            const r = renderFunction(fn);
+            // The source line of every block: block id -> line; and the ids of all its blocks.
+            const lines = {};
+            const ids = [];
+            walk(fn.body, (b) => {
+                ids.push(b.id);
+                if (b.line) {
+                    lines[b.id] = b.line;
+                }
+            });
+            return {name: fn.name, svg: r.svg, width: r.width, height: r.height, lines, ids};
+        });
+    return {program: result.program, functions, warnings: result.warnings || [], blocks: result.blocks || 0, kind};
+};

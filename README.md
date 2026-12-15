@@ -1,0 +1,71 @@
+# Algorithm Flowchart for VS Code
+
+Draws a **flowchart** for the code in your editor and **runs it step by step**. Made for teaching and learning
+algorithms: you see which block runs, the variables, the output, the calls and the arrays.
+
+It uses the same engine as the Moodle plugins
+[tiny_algorithm](https://github.com/blagojevicboban/moodle-tiny_algorithm) and
+[filter_algorithm](https://github.com/blagojevicboban/moodle-filter_algorithm).
+
+## Languages
+
+Python, C, C++, Java, C# and pseudocode (`.alg`, `.pseudo`; `end if`, `<-`, `:=`, `then`, Serbian keywords too).
+
+The importer understands the basic part of a language: variables, arrays, loops, conditions, functions, input and output.
+Anything it does not understand (classes, libraries, templates) is kept as a comment block and listed as a warning in
+the **Problems** panel.
+
+## How to use
+
+1. Open a Python, C, C++, Java, C# or pseudocode file.
+2. Run **Algorithm: Show Flowchart** from the Command Palette (type `>` first), from the button in the editor title,
+   or from the right-click menu of the editor or of a file in the Explorer.
+3. Edit the code: the flowchart redraws while you type.
+
+| Feature | What it does |
+|---|---|
+| Click a block | Jumps to its line of code |
+| Cursor in the editor | Marks the block (blue) |
+| **Run / Pause / Step / Reset** | Runs the algorithm; speed from Slow to Instant; the running block (yellow) and its line are marked, the branch taken is green |
+| Console | Output, and an input field when the algorithm reads a value |
+| Variables, Trace table | Values at the current step, changed values highlighted; one trace row per change |
+| Call tree | Calls of functions as a tree, returned values, repeated calls in orange (a memory would skip them) |
+| Arrays | Bars, stack, queue, binary tree (heap) or matrix; index variables over the elements, reads, writes, swaps, comparison counters; `@range low high` in a block comment marks a range |
+| **Complexity** | Counts the steps for several sizes `n` and names the growth: O(1), O(log n), O(n), O(n log n), O(n²), O(n³). The size is a variable such as `n = 10` or the first input |
+| **Generate Code in Another Language** | Writes the same algorithm in Python, C, C++, Java, C#, JavaScript, TypeScript, PHP, Pascal or pseudocode |
+| **Export Flowchart as SVG** | Saves the diagram |
+
+## Commands
+
+- `Algorithm: Show Flowchart`
+- `Algorithm: Generate Code in Another Language`
+- `Algorithm: Export Flowchart as SVG`
+
+## Settings
+
+- `algorithm.liveUpdate` (default on): redraw while typing.
+
+## Privacy
+
+Everything runs on your computer. The extension makes no network requests and collects no data.
+
+## Development
+
+The engine lives in the `moodle-tiny_algorithm` repository and is bundled by esbuild; check out both repositories side by
+side:
+
+```
+git clone https://github.com/blagojevicboban/moodle-tiny_algorithm.git
+git clone https://github.com/blagojevicboban/vscode-algorithm-flowchart.git
+cd vscode-algorithm-flowchart
+npm install
+npm run build      # dist/extension.js
+npm test
+npm run package    # .vsix
+```
+
+Press F5 to start an Extension Development Host. The commands exist only in that window.
+
+## License
+
+GPL v3 or later, the same as the Moodle plugins.

@@ -1,0 +1,11 @@
+.vscode/**
+.github/**
+samples/**
+src/**
+tests/**
+build.mjs
+run-extension.bat
+node_modules/**
+**/*.map
+*.vsix
+.gitignore
