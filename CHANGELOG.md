@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1
+
+- The white background of the flowchart fills the whole width of the panel (it was a card of a fixed width with black on the right).
+- Where the two branches of an If meet, the two arrowheads that pointed at each other are gone (needs the layout of tiny_algorithm after 2026-12-15).
+- A branch that ends with Return, Break or Continue no longer draws a line into the join.
+
 ## 0.12.0
 
 - **Export to Scratch:** the command **Algorithm: Export Flowchart as Scratch** saves a Scratch 3 project (`.sb3`): `Main` under the green flag, the other functions as My Blocks. Exported: variables, Input (ask and answer), Output (say), if / else, while, do...while, for, switch, the operators and the math functions. What Scratch cannot say (arrays, return values, break and continue, records, files, turtle) is left out and listed in a message after saving. The project opens again with the Scratch importer of this extension and of the Moodle plugin.

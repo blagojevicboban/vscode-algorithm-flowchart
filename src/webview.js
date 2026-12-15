@@ -14,8 +14,8 @@ button.primary { background: var(--vscode-button-background); color: var(--vscod
 button:disabled { opacity: .45; cursor: default; }
 .sep { width: 1px; align-self: stretch; background: var(--vscode-panel-border); margin: 0 4px; }
 #status { margin-left: auto; opacity: .75; font-size: 12px; }
-#stage { flex: 1; min-height: 120px; padding: 12px; overflow: auto; }
-#chart { background: #fff; display: inline-block; transform-origin: 0 0; padding: 8px; border-radius: 4px; }
+#stage { flex: 1; min-height: 120px; padding: 12px; overflow: auto; background: #fff; }
+#chart { display: inline-block; transform-origin: 0 0; padding: 8px; border-radius: 4px; }
 #empty { padding: 20px; opacity: .7; }
 g[data-id] { cursor: pointer; }
 g.sel > *:not(text):not(title) { stroke: #2563eb; stroke-width: 3; }
