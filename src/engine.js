@@ -9,6 +9,7 @@ import {importPseudocode, looksLikePseudo} from '../../moodle-tiny_algorithm/amd
 import {runTests, runProgram, normalize, cleanTest} from '../../moodle-tiny_algorithm/amd/src/tests.js';
 import {importFprg} from '../../moodle-tiny_algorithm/amd/src/flowgorithm.js';
 import {importDrawio} from '../../moodle-tiny_algorithm/amd/src/drawioimport.js';
+import {importScratch} from '../../moodle-tiny_algorithm/amd/src/scratchimport.js';
 import {importJs} from './jsimport.js';
 import {walk} from '../../moodle-tiny_algorithm/amd/src/model.js';
 import {renderFunction, renderProgram, extractModel} from '../../moodle-tiny_algorithm/amd/src/render.js';
@@ -17,6 +18,7 @@ import LANG from './lang.generated.json';
 
 export {extractModel};
 export {exportDrawio} from './drawio.js';
+export {exportScratch} from './scratch.js';
 export {exportFprg} from '../../moodle-tiny_algorithm/amd/src/flowgorithm.js';
 
 /**
@@ -108,6 +110,10 @@ export const convertFile = async(code, languageId, fileName = '') => {
     if (/\.fprg$/i.test(fileName)) {
         const r = importFprg(code);
         return shape({program: r.program, warnings: asWarnings(r.warnings)}, 'fprg');
+    }
+    if (/\.sb3$/i.test(fileName)) {
+        const r = await importScratch(code, {name: 'Program'});
+        return shape({program: r.program, warnings: asWarnings(r.warnings), blocks: r.blocks}, 'scratch');
     }
     if (/\.(drawio|dio)$/i.test(fileName)) {
         // The importer reads one graph: of a file with several pages (one per function) the first page.

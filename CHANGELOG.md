@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- **Export to Scratch:** the command **Algorithm: Export Flowchart as Scratch** saves a Scratch 3 project (`.sb3`): `Main` under the green flag, the other functions as My Blocks. Exported: variables, Input (ask and answer), Output (say), if / else, while, do...while, for, switch, the operators and the math functions. What Scratch cannot say (arrays, return values, break and continue, records, files, turtle) is left out and listed in a message after saving. The project opens again with the Scratch importer of this extension and of the Moodle plugin.
+
 ## 0.11.0
 
 - **Export to Flowgorithm:** the command **Algorithm: Export Flowchart as Flowgorithm** saves a `.fprg` file (all functions). What Flowgorithm cannot express exactly (early return, break and continue, switch, some built-in functions) is listed in a message after saving. The file opens again here and in Flowgorithm.

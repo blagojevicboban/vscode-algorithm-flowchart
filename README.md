@@ -43,7 +43,7 @@ the **Problems** panel.
 | **Complexity** | Counts the steps for several sizes `n` and names the growth: O(1), O(log n), O(n), O(n log n), O(n²), O(n³). The size is a variable such as `n = 10` or the first input |
 | **Tests** | Runs the algorithm on the test cases in `<file>.tests.json` next to the code: `[{"name": "sum of 4", "inputs": "4", "expected": "10"}]` (inputs one value per line). Shows PASS or FAIL and the expected and actual output of a failure; "Add this run as a test" saves a finished run as a new test |
 | **Generate Code in Another Language** | Writes the same algorithm in Python, C, C++, Java, C#, JavaScript, TypeScript, PHP, Pascal or pseudocode |
-| **Export** | **SVG**: every function in one picture with the algorithm inside, [Moodle](https://github.com/blagojevicboban/moodle-tiny_algorithm) (tiny_algorithm) opens it again for editing. **draw.io**: a `.drawio` file, one page per function, arrows glued to the boxes. **Flowgorithm**: a `.fprg` file; what Flowgorithm cannot express exactly is listed after saving. draw.io and Flowgorithm files open again here |
+| **Export** | **SVG**: every function in one picture with the algorithm inside, [Moodle](https://github.com/blagojevicboban/moodle-tiny_algorithm) (tiny_algorithm) opens it again for editing. **draw.io**: a `.drawio` file, one page per function, arrows glued to the boxes. **Flowgorithm**: a `.fprg` file; what Flowgorithm cannot express exactly is listed after saving. **Scratch**: a Scratch 3 project (`.sb3`), `Main` under the green flag, other functions as My Blocks; arrays, return values, break and continue are left out and listed. draw.io and Flowgorithm files open again here |
 
 ### Arrays, calls and complexity
 
@@ -62,6 +62,7 @@ the **Problems** panel.
 - `Algorithm: Export Flowchart as SVG`
 - `Algorithm: Export Flowchart as draw.io`
 - `Algorithm: Export Flowchart as Flowgorithm`
+- `Algorithm: Export Flowchart as Scratch`
 
 ## Settings
 

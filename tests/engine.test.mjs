@@ -420,3 +420,20 @@ test('Flowgorithm export: opens again with the importer and runs the same', asyn
     const back = await eng.convertFile(xml, 'plaintext', 'x.fprg');
     assert.equal(eng.runProgram(back.program, '4\n').output, '10\n');
 });
+
+test('Scratch export: the .sb3 opens again with the importer and runs the same', async () => {
+    const eng = await import(pathToFileURL(out).href);
+    const src = ['n = int(input())', 's = 0', 'for i in range(1, n + 1):', '    if i % 2 == 0:', '        s = s + i',
+        'k = 0', 'while k < 3:', '    k = k + 1', 'print(s + k)', ''].join('\n');
+    const r = eng.convert(src, 'python');
+    const warnings = [];
+    const bytes = eng.exportScratch(r.program, warnings);
+    assert.equal(bytes.subarray(0, 2).toString(), 'PK');
+    assert.deepEqual(warnings, []);
+    const back = await eng.convertFile(bytes, 'plaintext', 'x.sb3');
+    for (const input of ['4\n', '7\n']) {
+        // The question of an Input block ("n?") is printed first when the project is read again.
+        assert.equal(eng.runProgram(back.program, input).output, 'n?\n' + eng.runProgram(r.program, input).output);
+    }
+    assert.equal(eng.runProgram(back.program, '4\n').output, 'n?\n9\n');
+});

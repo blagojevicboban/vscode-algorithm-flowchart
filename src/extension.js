@@ -4,7 +4,7 @@
  * @license GPL-3.0-or-later
  */
 const vscode = require('vscode');
-const {convertFile, generate, languages, languageLabels, renderAll, exportDrawio, exportFprg, setLanguage, normalize, cleanTest} = require('./engine.js');
+const {convertFile, generate, languages, languageLabels, renderAll, exportDrawio, exportFprg, exportScratch, setLanguage, normalize, cleanTest} = require('./engine.js');
 const {Runner} = require('./runner.js');
 const {InlineValues} = require('./inline.js');
 const {findFunctions} = require('./functions.js');
@@ -508,6 +508,23 @@ const exportFlowgorithm = async() => {
     }
 };
 
+/** The algorithm as a Scratch 3 project; what Scratch cannot express is told afterwards. */
+const exportScratchFile = async() => {
+    if (!program) {
+        vscode.window.showInformationMessage(T.drawfirst);
+        return;
+    }
+    const uri = await vscode.window.showSaveDialog({filters: {Scratch: ['sb3']},
+        defaultUri: source ? vscode.Uri.file(source.fileName + '.sb3') : undefined});
+    if (uri) {
+        const warnings = [];
+        await vscode.workspace.fs.writeFile(uri, exportScratch(program, warnings));
+        if (warnings.length) {
+            vscode.window.showWarningMessage(warnings.join(' '));
+        }
+    }
+};
+
 exports.activate = (context) => {
     applyLanguage();
     context.subscriptions.push(
@@ -526,6 +543,7 @@ exports.activate = (context) => {
         vscode.commands.registerCommand('algorithm.exportSvg', exportSvg),
         vscode.commands.registerCommand('algorithm.exportDrawio', exportDrawioFile),
         vscode.commands.registerCommand('algorithm.exportFlowgorithm', exportFlowgorithm),
+        vscode.commands.registerCommand('algorithm.exportScratch', exportScratchFile),
         vscode.commands.registerCommand('algorithm.generateCode', generateCode),
         vscode.commands.registerCommand('algorithm.showFunction', async(uri, name) => {
             pendingSelect = name;
