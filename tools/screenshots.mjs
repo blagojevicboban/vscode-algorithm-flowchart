@@ -13,7 +13,7 @@ await esbuild.build({
     stdin: {contents: "export * from './src/engine.js'; export {html} from './src/webview.js'; export {strings} from './src/i18n.js';", resolveDir: process.cwd()},
     bundle: true, format: 'esm', platform: 'node', outfile: built, logLevel: 'silent',
 });
-const {convert, Session, estimateComplexity, html, strings, setLanguage} = await import(pathToFileURL(built).href);
+const {convert, Session, estimateComplexity, html, strings, setLanguage, runTests, normalize} = await import(pathToFileURL(built).href);
 
 const THEME = `<style>:root{--vscode-font-family:'Segoe UI',Arial,sans-serif;--vscode-editor-font-family:Consolas,monospace;
 --vscode-foreground:#cccccc;--vscode-editor-background:#1e1e1e;--vscode-panel-border:#3c3c3c;
@@ -78,6 +78,16 @@ const cx = await estimateComplexity(nested.program);
 scenario('complexity', NESTED, 'python', (ses) => {
     advance(ses, (x) => x.steps > 25);
 }, [{type: 'complexity', ...cx}]);
+// The Tests panel: the tests of samples/sum.py.tests.json and one that fails.
+const cases = [...JSON.parse(fs.readFileSync('samples/sum.py.tests.json', 'utf8')),
+    {name: 'primes up to 3, a wrong expectation', inputs: '3', expected: '2'}];
+const ran = runTests(convert(PRIMES, 'python').program, cases);
+scenario('tests', PRIMES, 'python', (ses) => {
+    advance(ses, (x) => x.state === 'input');
+    ses.provide('10');
+    advance(ses, (x) => x.state === 'done', 2000);
+}, [{type: 'tests', file: 'sum.py.tests.json', results: ran.map((r, i) => ({name: cases[i].name, pass: r.pass,
+    actual: normalize(r.actual), expected: cases[i].expected, error: r.error}))}]);
 // The same panel in Serbian (the texts of the diagram come from the Moodle plugin).
 scenario('serbian', PRIMES, 'python', (ses) => {
     advance(ses, (x) => x.state === 'input');

@@ -52,6 +52,8 @@ the **Problems** panel.
 
 ![The Complexity result: the growth O(n squared) with the steps for each size n](media/screenshot-complexity.png)
 
+![The Tests panel: three tests pass, one fails and shows the expected and the actual output](media/screenshot-tests.png)
+
 ## Commands
 
 - `Algorithm: Show Flowchart`
