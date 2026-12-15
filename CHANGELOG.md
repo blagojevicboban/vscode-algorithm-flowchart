@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.4
+
+- **Run no longer waits a minute when the worker thread does not start** (seen when the extension runs under the debugger, F5: the message was "timeout"): the worker must answer a first check within 5 seconds, otherwise the algorithm runs in the editor process itself. Normal use is unchanged.
+
 ## 0.12.3
 
 - **New icon:** Start, If with the T and F branches, Stop.

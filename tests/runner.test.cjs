@@ -37,3 +37,22 @@ test('runner: a heavy test run does not block the host, and the answer is right'
         await runner.stop();
     }
 });
+
+test('runner: a worker that does not answer is given up, the commands run in the host', async() => {
+    const os = require('node:os');
+    const fs = require('node:fs');
+    const silent = path.join(os.tmpdir(), `algfc-silent-${process.pid}.js`);
+    fs.writeFileSync(silent, "require('node:worker_threads').parentPort.on('message', () => {});");
+    const log = console.error;
+    console.error = () => {};
+    const runner = new Runner(silent, {pingTimeout: 200, ops: {dispatch: async(m) => ({cmd: m.cmd, n: m.n})}});
+    try {
+        const r = await runner.call('tick', {n: 7});
+        assert.deepEqual(r, {cmd: 'tick', n: 7});
+        assert.equal(runner.inline, true);
+    } finally {
+        console.error = log;
+        await runner.stop();
+        fs.rmSync(silent);
+    }
+});
