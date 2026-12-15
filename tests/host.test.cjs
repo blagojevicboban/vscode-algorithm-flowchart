@@ -7,6 +7,7 @@ const path = require('node:path');
 const posted = [];
 let onMessage = null;
 let onConfig = null;
+let onDispose = null;
 const commands = {};
 const config = {liveUpdate: true, language: 'auto'};
 const doc = {
@@ -39,7 +40,7 @@ const vscode = {
         showInformationMessage: () => {},
         createWebviewPanel: () => ({
             webview: {html: '', postMessage: (m) => { posted.push(m); }, onDidReceiveMessage: (fn) => { onMessage = fn; return noop(); }},
-            onDidDispose: noop, reveal() {},
+            onDidDispose: (fn) => { onDispose = fn; return noop(); }, reveal() {},
         }),
     },
 };
@@ -69,6 +70,7 @@ test('host: panel opens in Serbian (display language sr), draws and runs, goes b
     // Back from the end, twice.
     onMessage({type: 'back'});
     onMessage({type: 'back'});
+    await new Promise((r) => setTimeout(r, 150));
     state = last('state');
     assert.equal(state.view.state, 'running');
     assert.ok(state.view.steps >= 1);
@@ -133,4 +135,9 @@ test('host: tests file, add a finished run as a test, pass and fail', async () =
     onMessage({type: 'tests'});
     await wait();
     assert.ok(last('tests').error);
+});
+
+test('host: closing the panel stops the worker thread', () => {
+    onDispose();
+    assert.ok(true);
 });

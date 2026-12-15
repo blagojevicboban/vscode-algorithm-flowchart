@@ -2,7 +2,7 @@
   "name": "algorithm-flowchart",
   "displayName": "Algorithm Flowchart",
   "description": "Draws a flowchart for your code and runs it step by step: Python, C, C++, Java, C# and pseudocode. Variables, trace table, call tree, arrays, complexity.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "blagojevicboban",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -105,7 +105,7 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
-    "test": "node --test tests/engine.test.mjs tests/host.test.cjs",
+    "test": "node --test tests/engine.test.mjs tests/host.test.cjs tests/runner.test.cjs",
     "package": "npx @vscode/vsce package",
     "vscode:prepublish": "node build.mjs"
   },

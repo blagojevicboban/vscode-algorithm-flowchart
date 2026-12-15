@@ -12,13 +12,13 @@ if (existsSync('../moodle-tiny_algorithm/lang')) {
 
 const watch = process.argv.includes('--watch');
 const opts = {
-    entryPoints: ['src/extension.js'],
+    entryPoints: {extension: 'src/extension.js', worker: 'src/worker.js'},
     bundle: true,
     platform: 'node',
     format: 'cjs',
     target: 'node18',
     external: ['vscode'],
-    outfile: 'dist/extension.js',
+    outdir: 'dist',
     sourcemap: true,
     logLevel: 'info',
 };

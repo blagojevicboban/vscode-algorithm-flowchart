@@ -4,7 +4,8 @@
  * @license GPL-3.0-or-later
  */
 const vscode = require('vscode');
-const {convert, convertFile, Session, estimateComplexity, generate, languages, languageLabels, renderAll, setLanguage, runTests, runProgram, normalize, cleanTest} = require('./engine.js');
+const {convertFile, generate, languages, languageLabels, renderAll, setLanguage, normalize, cleanTest} = require('./engine.js');
+const {Runner} = require('./runner.js');
 const {html} = require('./webview.js');
 const {strings, pickLanguage} = require('./i18n.js');
 
@@ -14,7 +15,11 @@ let lastSvg = '';
 let lastText = null;
 let program = null;
 let idLine = {}; // Block id -> source line, of every function.
-let session = null;
+let runner = null; // The worker thread that owns the session, the tests and the complexity estimate.
+let lastView = null; // The last view of the session (null: no session yet).
+let lastInputs = []; // The values the run has read.
+let epoch = 0; // Changes when the session is dropped: answers of an older session are ignored.
+let gen = 0; // Changes when the run loop is stopped.
 let running = false;
 let speed = 250;
 let runTimer = null;
@@ -33,6 +38,9 @@ const applyLanguage = () => {
     const code = pickLanguage(vscode.workspace.getConfiguration('algorithm').get('language'), vscode.env.language);
     setLanguage(code);
     langCode = code;
+    if (runner) {
+        runner.call('lang', {lang: code}).catch(() => {});
+    }
     T = strings(code);
 };
 
@@ -55,46 +63,62 @@ const decorate = (view) => {
 };
 
 const pushState = () => {
-    const view = session ? session.view() : undefined;
-    post({type: 'state', view: view || {state: 'ready', out: '', vars: [], trace: []}, running});
-    decorate(view);
+    post({type: 'state', view: lastView || {state: 'ready', out: '', vars: [], trace: []}, running});
+    decorate(lastView || undefined);
 };
 
 const stopRun = () => {
     clearTimeout(runTimer);
     running = false;
+    gen++;
 };
 
-const ensureSession = () => {
-    if (!session && program) {
-        session = new Session(program, {inputs: presetInputs});
+/** Forget the session (the worker creates a new one when it is needed). */
+const dropSession = () => {
+    stopRun();
+    epoch++;
+    lastView = null;
+    lastInputs = [];
+    if (runner) {
+        runner.call('drop').catch(() => {});
     }
-    return session;
 };
 
-/** One tick of Run: one step, or many at the speed "instant". */
-const tick = () => {
-    if (!running || !session) {
-        return;
-    }
-    const n = speed === 0 ? 5000 : 1;
-    let view = null;
-    let stopped = false;
-    for (let k = 0; k < n; k++) {
-        view = session.step();
-        if (view.state !== 'running' && view.state !== 'ready') {
-            break;
+/**
+ * A command for the session in the worker; the values given in advance go with it, for a session that does not exist yet.
+ *
+ * @param {string} cmd
+ * @param {object} [args]
+ * @returns {Promise<void>} resolves when the answer is shown
+ */
+const sessionCall = (cmd, args = {}) => {
+    const ep = epoch;
+    return runner.call(cmd, {inputs: presetInputs, ...args}).then((r) => {
+        if (ep === epoch) {
+            lastView = r.view;
+            lastInputs = r.inputs;
+            pushState();
         }
-        if (view.current && breakpoints.has(idLine[view.current])) {
-            stopped = true;
-            break;
-        }
-    }
-    if (stopped) {
+        return r;
+    }).catch(() => {
         running = false;
         pushState();
-    } else if (view.state === 'running' || view.state === 'ready') {
-        pushState();
+    });
+};
+
+/** One tick of Run: one step, or many at the speed "instant", in the worker; then the next tick. */
+const tick = async() => {
+    if (!running || !runner) {
+        return;
+    }
+    const mine = gen;
+    const stopIds = Object.keys(idLine).filter((id) => breakpoints.has(idLine[id]));
+    const r = await sessionCall('tick', {n: speed === 0 ? 5000 : 1, stopIds});
+    if (mine !== gen || !r) {
+        return;
+    }
+    const state = r.view.state;
+    if (!r.stopped && (state === 'running' || state === 'ready')) {
         runTimer = setTimeout(tick, speed);
     } else {
         running = false;
@@ -139,7 +163,12 @@ const runAllTests = async(message) => {
         post({type: 'tests', error: loaded.error, file});
         return;
     }
-    const results = runTests(program, loaded.tests, langCode).map((r, i) => ({
+    const raw = await runner.call('tests', {tests: loaded.tests}).catch((err) => err);
+    if (raw instanceof Error) {
+        post({type: 'tests', error: raw.message, file});
+        return;
+    }
+    const results = raw.map((r, i) => ({
         name: loaded.tests[i].name, pass: r.pass, actual: normalize(r.actual), expected: loaded.tests[i].expected, error: r.error,
     }));
     post({type: 'tests', results, file, message});
@@ -147,7 +176,7 @@ const runAllTests = async(message) => {
 
 /** Save the finished run (the values it read and the output it wrote) as a new test case. */
 const addTest = async() => {
-    const view = session ? session.view() : null;
+    const view = lastView;
     if (!view || view.state !== 'done') {
         post({type: 'tests', message: T.runfirst, file: ''});
         return;
@@ -159,8 +188,9 @@ const addTest = async() => {
     }
     const kept = loaded.tests.map(({name, inputs, expected}) => ({name, inputs, expected}));
     // The expected output is what the program writes (the console of a run also echoes the typed values).
-    const inputs = session.inputs.join('\n');
-    kept.push({name: `${T.testname} ${kept.length + 1}`, inputs, expected: normalize(runProgram(program, inputs, langCode).output)});
+    const inputs = lastInputs.join('\n');
+    const expected = await runner.call('expected', {inputs});
+    kept.push({name: `${T.testname} ${kept.length + 1}`, inputs, expected});
     await vscode.workspace.fs.writeFile(testsUri(), Buffer.from(JSON.stringify(kept, null, 2) + '\n', 'utf8'));
     await runAllTests();
 };
@@ -185,9 +215,9 @@ const refresh = async(force) => {
     if (lastText !== text || source !== doc) {
         return; // The text changed while a diagram was being read.
     }
-    stopRun();
-    session = null;
+    dropSession();
     program = result.program;
+    runner.call('load', {program}).catch(() => {});
     idLine = Object.assign({}, ...result.functions.map((f) => f.lines));
     lastSvg = result.functions[0] ? result.functions[0].svg : '';
     diagnostics.set(doc.uri, result.warnings.map((w) => {
@@ -237,9 +267,25 @@ const show = async(uri) => {
     panel = vscode.window.createWebviewPanel('algorithmFlowchart', 'Flowchart', {viewColumn: vscode.ViewColumn.Beside, preserveFocus: true},
         {enableScripts: true, retainContextWhenHidden: true});
     panel.webview.html = html(T);
+    runner = new Runner();
+    runner.onRestart = () => {
+        // A runaway worker was replaced: give the new one the language and the program again.
+        runner.call('lang', {lang: langCode}).catch(() => {});
+        if (program) {
+            runner.call('load', {program}).catch(() => {});
+        }
+        epoch++;
+        lastView = null;
+        running = false;
+        pushState();
+    };
+    runner.call('lang', {lang: langCode}).catch(() => {});
     panel.onDidDispose(() => {
         stopRun();
-        session = null;
+        epoch++;
+        lastView = null;
+        runner.stop();
+        runner = null;
         panel = null;
         lastText = null;
         diagnostics.clear();
@@ -262,7 +308,7 @@ const show = async(uri) => {
                 break;
             case 'run':
                 speed = Number(m.speed);
-                if (ensureSession() && !running) {
+                if (program && !running) {
                     running = true;
                     tick();
                 }
@@ -272,21 +318,19 @@ const show = async(uri) => {
                 pushState();
                 break;
             case 'step':
-                if (ensureSession()) {
+                if (program) {
                     stopRun();
-                    session.step();
-                    pushState();
+                    sessionCall('step');
                 }
                 break;
             case 'input':
-                if (session) {
-                    session.provide(String(m.text));
-                    pushState();
+                if (lastView) {
+                    sessionCall('provide', {text: String(m.text)});
                 }
                 break;
             case 'complexity':
                 if (program) {
-                    estimateComplexity(program).then((r) => post({type: 'complexity', ...r}));
+                    runner.call('complexity').then((r) => post({type: 'complexity', ...r})).catch(() => post({type: 'complexity', error: 'notarget', points: []}));
                 }
                 break;
             case 'tests':
@@ -296,10 +340,9 @@ const show = async(uri) => {
                 addTest();
                 break;
             case 'back':
-                if (ensureSession()) {
+                if (program) {
                     stopRun();
-                    session.back();
-                    pushState();
+                    sessionCall('back');
                 }
                 break;
             case 'breakpoints':
@@ -307,13 +350,11 @@ const show = async(uri) => {
                 break;
             case 'inputs':
                 presetInputs = String(m.text || '').split(/\r?\n/).filter((l) => l.trim() !== '');
-                stopRun();
-                session = null;
+                dropSession();
                 pushState();
                 break;
             case 'reset':
-                stopRun();
-                session = null;
+                dropSession();
                 pushState();
                 break;
             default:
@@ -400,4 +441,9 @@ exports.activate = (context) => {
     );
 };
 
-exports.deactivate = () => {};
+exports.deactivate = () => {
+    if (runner) {
+        runner.stop();
+        runner = null;
+    }
+};

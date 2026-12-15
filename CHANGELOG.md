@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- **Worker thread:** the run (Run, Step, Back, speed Instant), the tests and the complexity estimate now run in a worker thread, so a long or endless algorithm no longer freezes VS Code. Pause, Reset and editing the code still work while it runs.
+- A worker that does not answer within a minute is replaced by a new one.
+
 ## 0.4.0
 
 - **Flowgorithm and draw.io files:** open a `.fprg` or `.drawio` file and use Show Flowchart: the diagram is imported (same importers as the Moodle plugin), drawn, and runs with Run, Step and Back. Generate Code in Another Language works too. A diagram has no source lines, so its blocks do not jump to a line of code.
