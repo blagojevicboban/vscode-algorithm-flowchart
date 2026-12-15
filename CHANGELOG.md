@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.2
+
+- An error while the algorithm runs is shown as a message (it was swallowed and Run just stopped), and the values at the end of the lines can no longer stop a run.
+
 ## 0.12.1
 
 - The white background of the flowchart fills the whole width of the panel (it was a card of a fixed width with black on the right).

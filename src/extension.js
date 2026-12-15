@@ -161,14 +161,21 @@ const sessionCall = (cmd, args = {}) => {
             lastView = r.view;
             lastInputs = r.inputs;
             if (r.marks && source) {
-                inline.apply(r.marks, (id) => idLine[id], (line) => (line <= source.lineCount ? source.lineAt(line - 1).text : ''));
+                try {
+                    inline.apply(r.marks, (id) => idLine[id], (line) => (line >= 1 && line <= source.lineCount ? source.lineAt(line - 1).text : ''));
+                } catch (err) {
+                    // The values at the end of the lines are a help: they must never stop a run.
+                    console.error('Algorithm Flowchart: inline values', err);
+                }
             }
             pushState();
         }
         return r;
-    }).catch(() => {
+    }).catch((err) => {
         running = false;
         pushState();
+        console.error('Algorithm Flowchart:', err);
+        vscode.window.showErrorMessage(`Algorithm Flowchart: ${err && err.message ? err.message : err}`);
     });
 };
 

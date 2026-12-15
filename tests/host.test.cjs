@@ -46,7 +46,7 @@ const vscode = {
         activeTextEditor: {document: doc},
         visibleTextEditors: [{document: doc, setDecorations: (type, list) => decorations.push({inline: Boolean(type.opts && type.opts.after), list}), revealRange() {}}],
         onDidChangeTextEditorSelection: noop, onDidChangeActiveTextEditor: noop,
-        showInformationMessage: () => {},
+        showInformationMessage: () => {}, showErrorMessage: () => {},
         createWebviewPanel: () => ({
             webview: {html: '', postMessage: (m) => { posted.push(m); }, onDidReceiveMessage: (fn) => { onMessage = fn; return noop(); }},
             onDidDispose: (fn) => { onDispose = fn; return noop(); }, reveal() {},
