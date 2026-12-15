@@ -527,7 +527,8 @@ const exportScratchFile = async() => {
         const warnings = [];
         await vscode.workspace.fs.writeFile(uri, exportScratch(program, warnings));
         if (warnings.length) {
-            vscode.window.showWarningMessage(warnings.join(' '));
+            // The texts of the warnings: sw_<key>, {0} is the first argument.
+            vscode.window.showWarningMessage(warnings.map((w) => String(T[`sw_${w.key}`] || w.key).replace('{0}', w.args[0] || '')).join(' '));
         }
     }
 };

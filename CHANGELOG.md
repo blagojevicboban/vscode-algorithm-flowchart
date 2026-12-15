@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.12.10
 
+- The warnings of the Scratch export are translated (English, Serbian Latin and Cyrillic).
 - Open VSX: a workflow that publishes a version tag to open-vsx.org (needs the secret `OVSX_PAT`), and badges in the README.
 
 ## 0.12.9

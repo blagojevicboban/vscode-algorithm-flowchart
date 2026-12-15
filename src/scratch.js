@@ -77,7 +77,7 @@ const zip = (files) => {
  * The program as the bytes of an .sb3 file.
  *
  * @param {object} program the algorithm
- * @param {string[]} [warnings] receives what Scratch cannot express
+ * @param {Array<{key: string, args: string[]}>} [warnings] receives what Scratch cannot express (texts: sw_<key> in i18n.js)
  * @returns {Buffer}
  */
 export const exportScratch = (program, warnings = []) => {
@@ -93,9 +93,9 @@ export const exportScratch = (program, warnings = []) => {
     const initial = new Map(); // A declared variable starts with a value of its type: text is empty, the rest 0.
     let flags = null; // The Break and Continue flags of the loop being built.
     let loopCount = 0;
-    const warn = (msg) => {
-        if (!warnings.includes(msg)) {
-            warnings.push(msg);
+    const warn = (key, ...args) => {
+        if (!warnings.some((w) => w.key === key && w.args.join('|') === args.join('|'))) {
+            warnings.push({key, args});
         }
     };
     const variable = (name) => {
@@ -171,13 +171,13 @@ export const exportScratch = (program, warnings = []) => {
             case 'call': return call(ast);
             case 'idx':
                 if (!lists.has(ast.name) || (ast.index2 && !columns.has(ast.name))) {
-                    warn('Records and other values have no counterpart in Scratch; they are exported as 0.');
+                    warn('other');
                     return lit(0);
                 }
                 return {block: make('data_itemoflist', {INDEX: elementAt(ast.name, expr(ast.index), ast.index2 && expr(ast.index2))},
                     {LIST: [ast.name, list(ast.name)]})};
             default:
-                warn('Records and other values have no counterpart in Scratch; they are exported as 0.');
+                warn('other');
                 return lit(0);
         }
     };
@@ -197,7 +197,7 @@ export const exportScratch = (program, warnings = []) => {
             case '||': return op2('operator_or', bool(a), bool(b), O, TEXT, true);
             case '&': return op2('operator_join', a, b, ['STRING1', 'STRING2'], TEXT);
             case '^':
-                warn('Power (^) has no block in Scratch; it is exported as a product.');
+                warn('power');
                 return op2('operator_multiply', a, b, N);
             default: return op2(ARITH[op], a, b, N);
         }
@@ -218,14 +218,14 @@ export const exportScratch = (program, warnings = []) => {
         if (target && pre) {
             // A function that returns a value: call it, keep the result (the variable "return value") in a variable of its own.
             if (current === target || program.functions.some((f) => f === current && f.name === name)) {
-                warn('Scratch variables are shared by all calls: a recursive function that returns a value can give wrong results.');
+                warn('recursion');
             }
             const temp = `result ${name} ${++temps}`;
             const read = {block: make('data_variable', {}, {VARIABLE: [RESULT, variable(RESULT)]})};
             pre.push(makeCall(target, args), set(temp, read));
             return {block: make('data_variable', {}, {VARIABLE: [temp, variable(temp)]})};
         }
-        warn(`The call ${name}(...) as a value cannot be exported here (in a loop condition); it is exported as 0.`);
+        warn('loopcall', name);
         return lit(0);
     };
     const cond = (text) => {
@@ -248,7 +248,7 @@ export const exportScratch = (program, warnings = []) => {
         try {
             return expr(parseExpr(String(text)));
         } catch (err) {
-            warn(`The expression "${text}" could not be read; it is exported as 0.`);
+            warn('expr', text);
             return lit(0);
         }
     };
@@ -351,7 +351,7 @@ export const exportScratch = (program, warnings = []) => {
                 return [make('data_replaceitemoflist', {INDEX: at, ITEM: parse(b.expr)}, {LIST: [element[1], list(element[1])]})];
             }
             if (!/^[A-Za-z_]\w*$/.test(String(b.target).trim())) {
-                warn(`The assignment to ${b.target} (a matrix element or a field) has no counterpart in Scratch; it is left out.`);
+                warn('target', b.target);
                 return [];
             }
             return [set(String(b.target).trim(), parse(b.expr))];
@@ -404,7 +404,7 @@ export const exportScratch = (program, warnings = []) => {
                 ast = null;
             }
             if (!ast || ast.k !== 'call') {
-                warn(`The statement ${b.expr} could not be exported.`);
+                warn('statement', b.expr);
                 return [];
             }
             if (/^append$/i.test(ast.name) && ast.args.length === 2 && ast.args[0].k === 'var') {
@@ -413,7 +413,7 @@ export const exportScratch = (program, warnings = []) => {
             }
             const target = program.functions.find((f) => f.name === ast.name);
             if (!target) {
-                warn(`The call ${ast.name}(...) is not exported (only your own functions can be called).`);
+                warn('notown', ast.name);
                 return [];
             }
             return [makeCall(target, ast.args)];
@@ -426,7 +426,7 @@ export const exportScratch = (program, warnings = []) => {
         },
         'break': (b) => {
             if (!flags) {
-                warn('A Break or Continue outside a loop has no counterpart in Scratch; it is left out.');
+                warn('jump');
                 return [];
             }
             return [set(b.type === 'break' ? flags.brk : flags.cont, lit(1))];
@@ -450,7 +450,7 @@ export const exportScratch = (program, warnings = []) => {
     const statement = (b) => {
         const h = handlers[b.type];
         if (!h) {
-            warn(`The block type ${b.type} has no counterpart in Scratch; it is left out.`);
+            warn('block', b.type);
             return [];
         }
         const outer = pre;
