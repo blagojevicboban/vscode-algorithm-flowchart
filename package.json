@@ -2,7 +2,7 @@
   "name": "algorithm-flowchart",
   "displayName": "Algorithm Flowchart",
   "description": "Draws a flowchart for your code and runs it step by step: Python, JavaScript, TypeScript, C, C++, Java, C# and pseudocode. Variables, trace table, call tree, arrays, complexity.",
-  "version": "0.12.10",
+  "version": "0.12.11",
   "publisher": "blagojevicboban",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -23,6 +23,10 @@
       {
         "command": "algorithm.exportSvg",
         "title": "Algorithm: Export Flowchart as SVG (opens again in Moodle)"
+      },
+      {
+        "command": "algorithm.openScratch",
+        "title": "Algorithm: Open Scratch Project (.sb3)"
       },
       {
         "command": "algorithm.exportScratch",
@@ -55,6 +59,11 @@
     ],
     "menus": {
       "explorer/context": [
+        {
+          "command": "algorithm.openScratch",
+          "when": "resourceExtname == .sb3",
+          "group": "algorithm@1"
+        },
         {
           "command": "algorithm.showFlowchart",
           "when": "resourceExtname =~ /^\\.(py|c|h|cpp|cc|cxx|hpp|java|cs|alg|pseudo|fprg|drawio|js|mjs|ts|jsx|tsx)$/",

@@ -20,7 +20,7 @@ Python, JavaScript, TypeScript, C, C++, Java, C# and pseudocode (`.alg`, `.pseud
 
 JavaScript and TypeScript: functions (also arrow functions in `const f = ...`), `let`/`const`, `if`, `for` (counting loops become For blocks), `for...of`, `while`, `do...while`, `switch`, arrays and `Array(n)`, template strings, `console.log`, `prompt()` / `readlineSync.question()` for input. A ternary or `Math.max`/`Math.min` of two values is drawn as an if/else when it is a whole statement. `let a = []` with `a.push(x)` makes an array that grows. Not read (kept as a comment with a warning): classes, objects, `splice` and other array methods, closures, `async`, destructuring.
 
-Also Flowgorithm (`.fprg`) and draw.io (`.drawio`) diagrams: open the file and run Show Flowchart; the diagram is drawn and runs like code (its blocks do not jump to a line, there is none). A draw.io file with several pages opens its first page.
+Also Scratch 3 projects (**Algorithm: Open Scratch Project (.sb3)**, or right-click an `.sb3` file): the project is read as pseudocode, which opens next to the flowchart. Also Flowgorithm (`.fprg`) and draw.io (`.drawio`) diagrams: open the file and run Show Flowchart; the diagram is drawn and runs like code (its blocks do not jump to a line, there is none). A draw.io file with several pages opens its first page.
 
 The importer understands the basic part of a language: variables, arrays, loops, conditions, functions, input and output.
 Anything it does not understand (classes, libraries, templates) is kept as a comment block and listed as a warning in
@@ -68,6 +68,7 @@ the **Problems** panel.
 - `Algorithm: Export Flowchart as draw.io`
 - `Algorithm: Export Flowchart as Flowgorithm`
 - `Algorithm: Export Flowchart as Scratch`
+- `Algorithm: Open Scratch Project (.sb3)`
 
 ## Settings
 

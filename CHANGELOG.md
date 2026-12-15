@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.11
+
+- **Open a Scratch project:** the command **Algorithm: Open Scratch Project (.sb3)** (also in the Explorer menu of an `.sb3` file) reads a Scratch 3 project (or its `project.json`) and opens it as pseudocode next to the flowchart; it runs like any code. Blocks without a counterpart are kept as comments and listed in a message.
+
 ## 0.12.10
 
 - Tests of the host for the four exports (SVG, draw.io, Flowgorithm, Scratch): the files written, a cancelled dialog writes nothing, and the warning of the Scratch export is shown in the language of the panel.

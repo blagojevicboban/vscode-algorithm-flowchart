@@ -498,6 +498,35 @@ const exportDrawioFile = async() => {
     }
 };
 
+/**
+ * A Scratch project (.sb3, or its project.json) read as an algorithm: it opens as pseudocode next to the flowchart (a zip
+ * cannot be shown in an editor).
+ */
+const openScratch = async(uri) => {
+    let file = uri && uri.fsPath ? uri : null;
+    if (!file) {
+        const picked = await vscode.window.showOpenDialog({canSelectMany: false, filters: {Scratch: ['sb3', 'json']}});
+        file = picked && picked[0];
+    }
+    if (!file) {
+        return;
+    }
+    let result;
+    try {
+        const bytes = await vscode.workspace.fs.readFile(file);
+        const isJson = /\.json$/i.test(file.fsPath);
+        result = await convertFile(isJson ? Buffer.from(bytes).toString('utf8') : new Uint8Array(bytes), 'plaintext', isJson ? 'x.sb3' : file.fsPath);
+    } catch (err) {
+        vscode.window.showErrorMessage(`${T.cannotdraw}${err && err.message ? err.message : err}`);
+        return;
+    }
+    const doc = await vscode.workspace.openTextDocument({content: generate('pseudo', result.program), language: 'pseudocode'});
+    await show(doc.uri);
+    if (result.warnings.length) {
+        vscode.window.showWarningMessage(result.warnings.map((w) => (typeof w === 'string' ? w : w.text)).join(' '));
+    }
+};
+
 /** The algorithm as a Flowgorithm file; what Flowgorithm cannot express exactly is told afterwards. */
 const exportFlowgorithm = async() => {
     if (!program) {
@@ -552,6 +581,7 @@ exports.activate = (context) => {
         vscode.commands.registerCommand('algorithm.exportDrawio', exportDrawioFile),
         vscode.commands.registerCommand('algorithm.exportFlowgorithm', exportFlowgorithm),
         vscode.commands.registerCommand('algorithm.exportScratch', exportScratchFile),
+        vscode.commands.registerCommand('algorithm.openScratch', openScratch),
         vscode.commands.registerCommand('algorithm.generateCode', generateCode),
         vscode.commands.registerCommand('algorithm.showFunction', async(uri, name) => {
             pendingSelect = name;

@@ -21,7 +21,8 @@ const noop = () => ({dispose() {}});
 let lensProvider = null;
 const files = {};
 const raw = {}; // The bytes of what was written (a Scratch project is binary).
-let saveAs = null; // What the save dialog answers.
+let saveAs = null;
+let made = null; // The last document created from a content (Open Scratch). // What the save dialog answers.
 const warned = [];
 const vscode = {
     Uri: Object.assign(class {}, {file: (p) => ({fsPath: p})}), Range: class {constructor(...a) { this.args = a; }}, Position: class {},
@@ -37,11 +38,28 @@ const vscode = {
     workspace: {
         getConfiguration: () => ({get: (k) => config[k]}),
         onDidChangeConfiguration: (fn) => { onConfig = fn; return noop(); },
+        openTextDocument: async (arg) => {
+            if (arg && typeof arg.content === 'string') {
+                const lines = arg.content.split('\n');
+                made = {languageId: arg.language, fileName: 'Untitled-1', uri: new vscode.Uri(), lineCount: lines.length, content: arg.content,
+                    getText: () => arg.content, lineAt: (i) => ({range: {line: i}, text: lines[i]})};
+            }
+            return made;
+        },
         onDidChangeTextDocument: noop, onDidSaveTextDocument: noop, asRelativePath: (u) => u.fsPath,
         fs: {
             stat: async (u) => { if (!(u.fsPath in files)) { throw new Error('missing'); } return {}; },
             writeFile: async (u, b) => { raw[u.fsPath] = Buffer.from(b); files[u.fsPath] = Buffer.from(b).toString('utf8'); },
-            readFile: async (u) => { if (!(u.fsPath in files)) { throw new Error('missing'); } return Buffer.from(files[u.fsPath], 'utf8'); },
+            readFile: async (u) => {
+                // The bytes as written, unless a test has put other text into files[...] since.
+                if (u.fsPath in raw && (!(u.fsPath in files) || files[u.fsPath] === raw[u.fsPath].toString('utf8'))) {
+                    return raw[u.fsPath];
+                }
+                if (!(u.fsPath in files)) {
+                    throw new Error('missing');
+                }
+                return Buffer.from(files[u.fsPath], 'utf8');
+            },
         },
     },
     window: {
@@ -51,6 +69,8 @@ const vscode = {
         onDidChangeTextEditorSelection: noop, onDidChangeActiveTextEditor: noop,
         showInformationMessage: () => {}, showErrorMessage: () => {}, showWarningMessage: (m) => { warned.push(m); },
         showSaveDialog: async () => saveAs,
+        showOpenDialog: async () => [{fsPath: 'a.sb3'}],
+        showTextDocument: async () => {},
         createWebviewPanel: () => ({
             webview: {html: '', postMessage: (m) => { posted.push(m); }, onDidReceiveMessage: (fn) => { onMessage = fn; return noop(); }},
             onDidDispose: (fn) => { onDispose = fn; return noop(); }, reveal() {},
@@ -243,6 +263,24 @@ test('host: what Scratch cannot express is told in a message, in the language of
     assert.ok(raw['b.drawio'].length > 100);
     saveAs = null;
     SOURCE.splice(0, SOURCE.length, ...saved);
+    await commands['algorithm.showFlowchart']();
+});
+
+test('host: Open Scratch Project reads an .sb3 and shows it as pseudocode and a flowchart', async () => {
+    assert.ok(raw['a.sb3'], 'the project exported earlier');
+    const before = posted.length;
+    warned.length = 0;
+    await commands['algorithm.openScratch']({fsPath: 'a.sb3'});
+    await until(() => posted.slice(before).some((m) => m.type === 'update' && m.functions.length === 1));
+    assert.ok(made && made.languageId === 'pseudocode');
+    assert.match(made.content, /(INPUT|UNESI) answer/);
+    assert.match(made.content, /WHILE|DOK/);
+    // A file that is not a Scratch project: a message, no document.
+    raw['bad.sb3'] = Buffer.from('not a zip');
+    made = null;
+    await commands['algorithm.openScratch']({fsPath: 'bad.sb3'});
+    assert.equal(made, null);
+    // Back to the document of the editor.
     await commands['algorithm.showFlowchart']();
 });
 

@@ -111,7 +111,7 @@ export const convertFile = async(code, languageId, fileName = '') => {
         const r = importFprg(code);
         return shape({program: r.program, warnings: asWarnings(r.warnings)}, 'fprg');
     }
-    if (/\.sb3$/i.test(fileName)) {
+    if (/\.sb3$/i.test(fileName) || typeof code !== 'string') {
         const r = await importScratch(code, {name: 'Program'});
         return shape({program: r.program, warnings: asWarnings(r.warnings), blocks: r.blocks}, 'scratch');
     }
