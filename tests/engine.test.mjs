@@ -11,6 +11,8 @@ const dir = mkdtempSync(join(tmpdir(), 'algfc-'));
 const out = join(dir, 'engine.mjs');
 await esbuild.build({entryPoints: ['src/engine.js'], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'});
 const {convert, pickImporter} = await import(pathToFileURL(out).href);
+const out3 = join(dir, 'inline.mjs');
+await esbuild.build({entryPoints: ['src/inline.js'], bundle: true, format: 'esm', platform: 'node', outfile: out3, logLevel: 'silent'});
 const out2 = join(dir, 'jsimport.mjs');
 await esbuild.build({entryPoints: ['src/jsimport.js'], bundle: true, format: 'esm', platform: 'node', outfile: out2, logLevel: 'silent'});
 
@@ -356,4 +358,22 @@ test('JavaScript: [] and push() make an array that grows', async() => {
         v = ses.step();
     }
     assert.equal(v.out, '3 7.5 ab\n');
+});
+
+test('inline values: only the variables a line mentions, long values cut', async() => {
+    const {inlineText, InlineValues} = await import(pathToFileURL(out3).href);
+    const vars = [{name: 'i', value: '3'}, {name: 's', value: '6'}, {name: 'total', value: '1'}, {name: 'a', value: '[' + '1, '.repeat(30) + ']'}];
+    assert.equal(inlineText('    s = s + i  # total', vars), 'i = 3, s = 6');
+    assert.equal(inlineText('x = 1', vars), '');
+    assert.equal(inlineText('print(I)', vars), 'i = 3', 'the case of a name does not matter');
+    assert.match(inlineText('a[0] = 1', vars), /^a = \[1, 1, 1, .*\u2026$/);
+    // The line that ran before shows the values it produced, the current line those it starts with.
+    const inline = new InlineValues();
+    const lines = {b1: 1, b2: 2};
+    const textOf = (n) => ['', 'i = i + 1', 'print(i)'][n];
+    inline.update({current: 'b1', vars: [{name: 'i', value: '0'}]}, (id) => lines[id], textOf);
+    inline.update({current: 'b2', vars: [{name: 'i', value: '1'}]}, (id) => lines[id], textOf);
+    assert.deepEqual(inline.entries(), [[1, 'i = 1'], [2, 'i = 1']]);
+    inline.clear();
+    assert.deepEqual(inline.entries(), []);
 });

@@ -51,8 +51,19 @@ const OPS = {
         const s = ensure(a.inputs);
         const stop = new Set(a.stopIds || []);
         let stopped = false;
+        // Values of the variables by block: after the block ran, or before it for the block that is about to run.
+        const marks = {};
+        let before = null;
+        const keep = (v) => v.vars.map((x) => ({name: x.name, value: x.value}));
         for (let k = 0; k < a.n; k++) {
             const v = s.step();
+            if (before) {
+                marks[before] = keep(v);
+            }
+            if (v.current && !marks[v.current]) {
+                marks[v.current] = keep(v);
+            }
+            before = v.current;
             if (v.state !== 'running' && v.state !== 'ready') {
                 break;
             }
@@ -61,7 +72,7 @@ const OPS = {
                 break;
             }
         }
-        return {...snap(), stopped};
+        return {...snap(), stopped, marks};
     },
     provide: (a) => {
         ensure(a.inputs).provide(String(a.text));

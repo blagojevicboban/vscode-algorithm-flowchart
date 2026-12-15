@@ -6,6 +6,7 @@
 const vscode = require('vscode');
 const {convertFile, generate, languages, languageLabels, renderAll, setLanguage, normalize, cleanTest} = require('./engine.js');
 const {Runner} = require('./runner.js');
+const {InlineValues} = require('./inline.js');
 const {html} = require('./webview.js');
 const {strings, pickLanguage} = require('./i18n.js');
 
@@ -47,7 +48,25 @@ const applyLanguage = () => {
 const DIAGRAM = /\.(fprg|drawio|dio)$/i;
 const supported = (doc) => doc && (['python', 'c', 'cpp', 'java', 'csharp', 'pseudocode', 'plaintext', 'javascript', 'typescript', 'javascriptreact', 'typescriptreact'].includes(doc.languageId) ||
     DIAGRAM.test(doc.fileName));
+const inlineDeco = vscode.window.createTextEditorDecorationType({
+    after: {margin: '0 0 0 2em', fontStyle: 'italic', color: new vscode.ThemeColor('editorCodeLens.foreground')},
+});
+const inline = new InlineValues();
+
 const post = (m) => panel && panel.webview.postMessage(m);
+
+/** Show the values of the variables at the end of the lines that ran (setting algorithm.inlineValues). */
+const drawInline = () => {
+    const on = vscode.workspace.getConfiguration('algorithm').get('inlineValues') !== false;
+    vscode.window.visibleTextEditors.forEach((ed) => {
+        if (source && ed.document === source) {
+            const shown = on ? inline.entries().filter(([line]) => line <= ed.document.lineCount) : [];
+            ed.setDecorations(inlineDeco, shown.map(([line, text]) => ({
+                range: ed.document.lineAt(line - 1).range, renderOptions: {after: {contentText: text}},
+            })));
+        }
+    });
+};
 
 const decorate = (view) => {
     const line = view && view.current ? idLine[view.current] : 0;
@@ -64,6 +83,12 @@ const decorate = (view) => {
 
 const pushState = () => {
     post({type: 'state', view: lastView || {state: 'ready', out: '', vars: [], trace: []}, running});
+    if (lastView && source) {
+        inline.update(lastView, (id) => idLine[id], (line) => (line <= source.lineCount ? source.lineAt(line - 1).text : ''));
+    } else {
+        inline.clear();
+    }
+    drawInline();
     decorate(lastView || undefined);
 };
 
@@ -97,6 +122,9 @@ const sessionCall = (cmd, args = {}) => {
         if (ep === epoch) {
             lastView = r.view;
             lastInputs = r.inputs;
+            if (r.marks && source) {
+                inline.apply(r.marks, (id) => idLine[id], (line) => (line <= source.lineCount ? source.lineAt(line - 1).text : ''));
+            }
             pushState();
         }
         return r;
@@ -216,6 +244,8 @@ const refresh = async(force) => {
         return; // The text changed while a diagram was being read.
     }
     dropSession();
+    inline.clear();
+    drawInline();
     program = result.program;
     runner.call('load', {program}).catch(() => {});
     idLine = Object.assign({}, ...result.functions.map((f) => f.lines));
@@ -284,6 +314,8 @@ const show = async(uri) => {
         stopRun();
         epoch++;
         lastView = null;
+        inline.clear();
+        drawInline();
         runner.stop();
         runner = null;
         panel = null;
@@ -412,6 +444,7 @@ exports.activate = (context) => {
         }),
         diagnostics,
         currentLine,
+        inlineDeco,
         vscode.commands.registerCommand('algorithm.showFlowchart', show),
         vscode.commands.registerCommand('algorithm.exportSvg', exportSvg),
         vscode.commands.registerCommand('algorithm.generateCode', generateCode),
@@ -433,6 +466,8 @@ exports.activate = (context) => {
         vscode.window.onDidChangeActiveTextEditor((ed) => {
             if (panel && ed && supported(ed.document) && ed.document !== source) {
                 decorate(null);
+                inline.clear();
+                drawInline();
                 source = ed.document;
                 diagnostics.clear();
                 refresh(true);

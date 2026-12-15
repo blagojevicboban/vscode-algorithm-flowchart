@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- **Inline values:** while the algorithm runs, the values of the variables appear at the end of the lines of code, like in a debugger: `s = s + i    i = 3, s = 6`. A line that ran shows the values after it ran, the line that is about to run shows the values it starts with. Works at every speed, also Instant. Cleared by Reset and when the code changes. Setting `algorithm.inlineValues` (default on).
+
 ## 0.7.0
 
 - **Arrays that grow:** `[]` with `push(x)` in JavaScript and TypeScript, and `[]` with `append(x)` in Python, make an array that grows (the call `Append(a, x)` of the algorithm; needs the engine of tiny_algorithm with `Append`).

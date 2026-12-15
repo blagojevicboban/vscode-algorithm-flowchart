@@ -10,10 +10,12 @@ let onConfig = null;
 let onDispose = null;
 const commands = {};
 const config = {liveUpdate: true, language: 'auto'};
+const SOURCE = ['n = int(input())', 's = 0', 'for i in range(1, n + 1):', '    s = s + i', 'print(s)', ''];
+const decorations = [];
 const doc = {
     languageId: 'python', fileName: 'x.py', uri: {fsPath: 'x.py'}, lineCount: 20,
-    getText: () => 'n = int(input())\ns = 0\nfor i in range(1, n + 1):\n    s = s + i\nprint(s)\n',
-    lineAt: () => ({range: {}}),
+    getText: () => SOURCE.join('\n'),
+    lineAt: (i) => ({range: {line: i}, text: SOURCE[i]}),
 };
 const noop = () => ({dispose() {}});
 const files = {};
@@ -33,9 +35,9 @@ const vscode = {
         },
     },
     window: {
-        createTextEditorDecorationType: () => ({dispose() {}}),
+        createTextEditorDecorationType: (opts) => ({opts, dispose() {}}),
         activeTextEditor: {document: doc},
-        visibleTextEditors: [],
+        visibleTextEditors: [{document: doc, setDecorations: (type, list) => decorations.push({inline: Boolean(type.opts && type.opts.after), list}), revealRange() {}}],
         onDidChangeTextEditorSelection: noop, onDidChangeActiveTextEditor: noop,
         showInformationMessage: () => {},
         createWebviewPanel: () => ({
@@ -149,6 +151,27 @@ test('host: tests file, add a finished run as a test, pass and fail', async () =
     onMessage({type: 'tests'});
     await got;
     assert.ok(last('tests').error);
+});
+
+test('host: inline values at the end of the lines that ran', async () => {
+    onMessage({type: 'inputs', text: '4\n'});
+    onMessage({type: 'run', speed: 0});
+    await until(viewIs((m) => m.view.state === 'done'));
+    const shown = decorations.filter((d) => d.inline).pop().list;
+    const text = (line) => (shown.find((x) => x.range.line === line - 1) || {renderOptions: {after: {}}}).renderOptions.after.contentText;
+    assert.match(text(4), /s = 10/, 'the line s = s + i shows the final s');
+    assert.match(text(4), /i = 4/);
+    assert.match(text(5), /s = 10/, 'print(s)');
+    assert.equal(text(1), 'n = 4');
+    // A reset clears them.
+    onMessage({type: 'reset'});
+    assert.deepEqual(decorations.filter((d) => d.inline).pop().list, []);
+    // The setting turns them off.
+    config.inlineValues = false;
+    onMessage({type: 'run', speed: 0});
+    await until(viewIs((m) => m.view.state === 'done'));
+    assert.deepEqual(decorations.filter((d) => d.inline).pop().list, []);
+    config.inlineValues = true;
 });
 
 test('host: closing the panel stops the worker thread', () => {
