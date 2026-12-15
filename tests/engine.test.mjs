@@ -511,7 +511,7 @@ test('Scratch export: the exported project gives the same output as the algorith
 
 test('Scratch export: warnings are keys with arguments, and every key has a text in each language', async () => {
     const eng = await import(pathToFileURL(out).href);
-    const r = eng.convert('def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nprint(fib(5) ^ 2)\n', 'python');
+    const r = eng.convert('def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nprint(fib(5) ** 2)\n', 'python');
     const warnings = [];
     eng.exportScratch(r.program, warnings);
     assert.deepEqual(warnings.map((w) => w.key).sort(), ['power', 'recursion']);
