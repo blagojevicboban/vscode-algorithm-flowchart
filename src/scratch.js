@@ -1,7 +1,7 @@
 /**
  * The algorithm as a Scratch 3 project (.sb3): Main under the green flag, the other functions as My Blocks.
  * Variables, arrays (lists), say and ask, if, loops, the operators and the math functions are exported; what Scratch cannot say
- * is left out and listed as a warning (matrices, break and continue, records, files, turtle). A function's result goes into the
+ * is left out and listed as a warning (matrices, records, files, turtle). A function's result goes into the
  * variable "return value".
  *
  * @license GPL-3.0-or-later
@@ -89,6 +89,9 @@ export const exportScratch = (program, warnings = []) => {
     let pre = null; // The blocks that must run before the statement being built (calls whose result it uses).
     let current = null; // The function being built.
     let temps = 0;
+    const initial = new Map(); // A declared variable starts with a value of its type: text is empty, the rest 0.
+    let flags = null; // The Break and Continue flags of the loop being built.
+    let loopCount = 0;
     const warn = (msg) => {
         if (!warnings.includes(msg)) {
             warnings.push(msg);
@@ -240,21 +243,66 @@ export const exportScratch = (program, warnings = []) => {
         }
     };
 
-    /** A list of statements as a stack of blocks; returns the id of the first (or null). */
-    const stack = (list) => {
-        let first = null;
-        let prev = null;
-        for (const id of list.flatMap(statement)) {
-            if (prev) {
-                blocks[prev].next = id;
-                blocks[id].parent = prev;
-            } else {
-                first = id;
+    /** Link blocks one after the other; returns the id of the first (or null). */
+    const chain = (ids) => {
+        ids.forEach((id, i) => {
+            if (i) {
+                blocks[ids[i - 1]].next = id;
+                blocks[id].parent = ids[i - 1];
             }
-            prev = id;
-        }
-        return first;
+        });
+        return ids.length ? ids[0] : null;
     };
+    /** Does the statement contain a Break or a Continue of the loop it is in (not of a loop inside it)? */
+    const mayJump = (b) => {
+        if (b.type === 'break' || b.type === 'continue') {
+            return true;
+        }
+        const lists = b.type === 'if' ? [b.then, b.else] : b.type === 'switch' ? [...(b.cases || []).map((c) => c.body), b.default] : [];
+        return lists.some((l) => (l || []).some(mayJump));
+    };
+    /** The ids of the blocks of a list. After a statement that may jump, the rest runs only while no jump has been made. */
+    const idsOf = (list) => {
+        const ids = [];
+        for (let i = 0; i < list.length; i++) {
+            ids.push(...statement(list[i]));
+            if (flags && i < list.length - 1 && mayJump(list[i])) {
+                const rest = chain(idsOf(list.slice(i + 1)));
+                if (rest) {
+                    ids.push(make('control_if', {CONDITION: not(jumped()), SUBSTACK: {sub: rest}}));
+                }
+                break;
+            }
+        }
+        return ids;
+    };
+    /** A list of statements as a stack of blocks; returns the id of the first (or null). */
+    const stack = (list) => chain(idsOf(list));
+    const flagIs = (name) => op2('operator_equals', {block: make('data_variable', {}, {VARIABLE: [name, variable(name)]})}, lit(1, TEXT),
+        ['OPERAND1', 'OPERAND2'], TEXT, true);
+    /** True when a Break or a Continue has been made in this round of the loop. */
+    const jumped = () => op2('operator_or', bool(flagIs(flags.brk)), bool(flagIs(flags.cont)), ['OPERAND1', 'OPERAND2'], TEXT, true);
+    /**
+     * A loop whose body has a Break or a Continue: two flags, the break flag also ends the loop.
+     *
+     * @param {object} body the statements of the loop body
+     * @param {Function} build (flagged) => ids of the blocks of the loop; flagged is false when the body has no jump
+     * @returns {string[]} the ids
+     */
+    const loopWith = (body, build) => {
+        if (!body.some(mayJump)) {
+            return build(null);
+        }
+        const outer = flags;
+        flags = {brk: `break ${++loopCount}`, cont: `continue ${loopCount}`};
+        const mine = flags;
+        const ids = [set(mine.brk, lit(0)), ...build(mine)];
+        flags = outer;
+        return ids;
+    };
+    /** The condition that stops a loop: the stop condition, or a Break. */
+    const stopWhen = (condition, f) => (f ? op2('operator_or', bool(condition), bool(flagIs(f.brk)), ['OPERAND1', 'OPERAND2'], TEXT, true) :
+        condition);
     const sub = (list) => {
         const id = stack(list);
         return id ? {sub: id} : null;
@@ -280,7 +328,10 @@ export const exportScratch = (program, warnings = []) => {
                 const fill = make('control_repeat', {TIMES: parse(b.size), SUBSTACK: {sub: add}});
                 return [clear, fill];
             }
-            String(b.name).split(',').map((n) => n.trim()).filter(Boolean).forEach(variable);
+            String(b.name).split(',').map((n) => n.trim()).filter(Boolean).forEach((n) => {
+                variable(n);
+                initial.set(n, /^string$/i.test(String(b.varType)) ? '' : 0);
+            });
             return [];
         },
         assign: (b) => {
@@ -308,29 +359,32 @@ export const exportScratch = (program, warnings = []) => {
             }
             return [make('control_if', withSub(cond, 'SUBSTACK', b.then))];
         },
-        'while': (b) => [make('control_repeat_until', withSub({CONDITION: not(cond(b.cond))}, 'SUBSTACK', b.body))],
-        dowhile: (b) => {
+        'while': (b) => loopWith(b.body, (f) => {
+            const body = f ? [set(f.cont, lit(0)), ...idsOf(b.body)] : idsOf(b.body);
+            return [make('control_repeat_until', {CONDITION: stopWhen(not(cond(b.cond)), f), ...(body.length ? {SUBSTACK: {sub: chain(body)}} : {})})];
+        }),
+        dowhile: (b) => loopWith(b.body, (f) => {
             // The body runs once, then while the condition holds (the body is written twice).
-            const again = make('control_repeat_until', withSub({CONDITION: not(cond(b.cond))}, 'SUBSTACK', b.body));
-            return [...b.body.flatMap(statement), again];
-        },
+            const round = () => (f ? [set(f.cont, lit(0)), ...idsOf(b.body)] : idsOf(b.body));
+            const first = round();
+            const body = round();
+            return [...first, make('control_repeat_until', {CONDITION: stopWhen(not(cond(b.cond)), f),
+                ...(body.length ? {SUBSTACK: {sub: chain(body)}} : {})})];
+        }),
         'for': (b) => {
             const name = String(b.variable).trim();
             const step = String(b.step === undefined || b.step === '' ? '1' : b.step);
             const down = /^\s*-/.test(step);
-            const read = () => parse(name);
-            const stop = down ? op2('operator_lt', read(), cond(b.end), ['OPERAND1', 'OPERAND2'], TEXT, true) :
-                op2('operator_gt', read(), cond(b.end), ['OPERAND1', 'OPERAND2'], TEXT, true);
-            const change = make('data_changevariableby', {VALUE: parse(step)}, {VARIABLE: [name, variable(name)]});
-            const inner = b.body.flatMap(statement);
-            const chain = [...inner, change];
-            chain.forEach((id, i) => {
-                if (i) {
-                    blocks[chain[i - 1]].next = id;
-                    blocks[id].parent = chain[i - 1];
-                }
+            const start = set(name, parse(b.start));
+            const loop = loopWith(b.body, (f) => {
+                const read = () => parse(name);
+                const done = down ? op2('operator_lt', read(), cond(b.end), ['OPERAND1', 'OPERAND2'], TEXT, true) :
+                    op2('operator_gt', read(), cond(b.end), ['OPERAND1', 'OPERAND2'], TEXT, true);
+                const change = make('data_changevariableby', {VALUE: parse(step)}, {VARIABLE: [name, variable(name)]});
+                const body = [...(f ? [set(f.cont, lit(0))] : []), ...idsOf(b.body), change];
+                return [make('control_repeat_until', {CONDITION: stopWhen(done, f), SUBSTACK: {sub: chain(body)}})];
             });
-            return [set(name, parse(b.start)), make('control_repeat_until', {CONDITION: stop, SUBSTACK: {sub: chain[0]}})];
+            return [start, ...loop];
         },
         call: (b) => {
             let ast;
@@ -360,9 +414,12 @@ export const exportScratch = (program, warnings = []) => {
                 hasnext: 'false'}});
             return b.expr && String(b.expr).trim() ? [set(RESULT, parse(b.expr)), stop] : [stop];
         },
-        'break': () => {
-            warn('Break and Continue have no counterpart in Scratch; they are left out.');
-            return [];
+        'break': (b) => {
+            if (!flags) {
+                warn('A Break or Continue outside a loop has no counterpart in Scratch; it is left out.');
+                return [];
+            }
+            return [set(b.type === 'break' ? flags.brk : flags.cont, lit(1))];
         },
         comment: () => [],
     };
@@ -430,7 +487,7 @@ export const exportScratch = (program, warnings = []) => {
     }
     const vars = {};
     variables.forEach((id, name) => {
-        vars[id] = [name, 0];
+        vars[id] = [name, initial.has(name) ? initial.get(name) : 0];
     });
     const asset = (name) => ({assetId: createHash('md5').update(SVG).digest('hex'), name, dataFormat: 'svg', rotationCenterX: 1,
         rotationCenterY: 1, md5ext: `${createHash('md5').update(SVG).digest('hex')}.svg`});

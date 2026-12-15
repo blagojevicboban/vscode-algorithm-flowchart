@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.8
+
+- **Scratch export: Break and Continue** (two flags per loop; the rest of the loop body runs only while no jump has been made), and a declared text variable starts empty.
+- The exporter is tested with a small interpreter of Scratch blocks: seven programs (loops, nested loops with break and continue, functions with results, arrays, text) give the same output as the algorithm.
+
 ## 0.12.7
 
 - **Scratch export: functions that return a value.** `return x` stores x in the variable "return value" and stops the script of the block; a call used in an expression (also several, also in arguments) is made before the statement and its result is kept in a variable of its own. A recursive function that returns a value gets a warning: Scratch variables are shared by all calls, so the result can be wrong. A call in a loop condition is still not exported.

@@ -16,6 +16,8 @@ await esbuild.build({entryPoints: ['src/inline.js'], bundle: true, format: 'esm'
 const out2 = join(dir, 'jsimport.mjs');
 await esbuild.build({entryPoints: ['src/jsimport.js'], bundle: true, format: 'esm', platform: 'node', outfile: out2, logLevel: 'silent'});
 await esbuild.build({entryPoints: ['tests/scratchzip-entry.mjs'], bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'scratchzip.mjs'), logLevel: 'silent'});
+const out5 = join(dir, 'scratchvm.mjs');
+await esbuild.build({entryPoints: ['tests/scratchvm.mjs'], bundle: true, format: 'esm', platform: 'node', outfile: out5, logLevel: 'silent'});
 const out4 = join(dir, 'functions.mjs');
 await esbuild.build({entryPoints: ['src/functions.js'], bundle: true, format: 'esm', platform: 'node', outfile: out4, logLevel: 'silent'});
 const bundle = async(name) => pathToFileURL(join(dir, name.replace('.js', '.mjs'))).href;
@@ -477,4 +479,31 @@ test('Scratch export: a function with a result (call, return value variable, sto
         order.push(project.targets[1].blocks[id].opcode);
     }
     assert.ok(order.indexOf('procedures_call') < order.indexOf('looks_say'), order.join());
+});
+
+test('Scratch export: the exported project gives the same output as the algorithm (many programs)', async () => {
+    const eng = await import(pathToFileURL(out).href);
+    const {runScratch} = await import(pathToFileURL(out5).href);
+    const {unzipEntry} = await import(pathToFileURL(join(dir, 'scratchzip.mjs')).href);
+    const programs = [
+        ['for i in range(1, 6):\n    print(i * i)\n', ['']],
+        ['n = int(input())\ns = 0\nfor i in range(1, n + 1):\n    if i % 2 == 0:\n        s = s + i\n    else:\n        s = s - 1\nprint(s)\n', ['6', '9']],
+        ['i = 0\nwhile i < 10:\n    i = i + 1\n    if i == 3:\n        continue\n    if i > 6:\n        break\n    print(i)\nprint(i)\n', ['']],
+        ['for i in range(1, 5):\n    for j in range(1, 5):\n        if j > i:\n            break\n        if (i + j) % 2 == 0:\n            continue\n        print(i * 10 + j)\n', ['']],
+        ['def sq(a):\n    return a * a\n\ndef absdiff(a, b):\n    if a > b:\n        return a - b\n    return b - a\n\nn = int(input())\nprint(sq(n) + absdiff(n, 10))\n', ['4', '12']],
+        ['a = [0] * 4\nfor i in range(0, 4):\n    a[i] = i * 3\nprint(a[2] + a[3])\n', ['']],
+        ['s = ""\nfor i in range(1, 4):\n    s = s + "x"\nprint(s)\nk = 10\nwhile k > 0:\n    k = k - 4\nprint(k)\n', ['']],
+    ];
+    for (const [src, runs] of programs) {
+        const r = eng.convert(src, 'python');
+        const warnings = [];
+        const bytes = eng.exportScratch(r.program, warnings);
+        assert.deepEqual(warnings, [], src);
+        const project = JSON.parse(new TextDecoder().decode(await unzipEntry(new Uint8Array(bytes), 'project.json')));
+        for (const input of runs) {
+            const expected = eng.runProgram(r.program, input ? input + '\n' : '').output.trim().split('\n').filter(Boolean);
+            // The question of an Input block is not said by the exported project: only what the program printed.
+            assert.deepEqual(runScratch(project, input ? [input] : []).map(String), expected, src + ' / ' + input);
+        }
+    }
 });
