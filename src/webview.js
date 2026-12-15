@@ -27,6 +27,7 @@ g.cur > *:not(text):not(title) { fill: #fde68a; stroke: #d97706; stroke-width: 3
 #panel h3 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; opacity: .7; }
 #out { margin: 0; white-space: pre-wrap; font-family: var(--vscode-editor-font-family); font-size: 12px; min-height: 2.5em; }
 #out.err { color: var(--vscode-errorForeground); }
+[hidden] { display: none !important; }
 #inrow { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 #inrow input { flex: 1; background: var(--vscode-input-background); color: var(--vscode-input-foreground);
   border: 1px solid var(--vscode-input-border, transparent); padding: 3px 6px; }
