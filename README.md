@@ -7,6 +7,8 @@ It uses the same engine as the Moodle plugins
 [tiny_algorithm](https://github.com/blagojevicboban/moodle-tiny_algorithm) and
 [filter_algorithm](https://github.com/blagojevicboban/moodle-filter_algorithm).
 
+![The flowchart of a program while it runs: the running block, the branch taken, the console and the variables](media/screenshot-flowchart-run.png)
+
 ## Languages
 
 Python, C, C++, Java, C# and pseudocode (`.alg`, `.pseudo`; `end if`, `<-`, `:=`, `then`, Serbian keywords too).
@@ -34,6 +36,14 @@ the **Problems** panel.
 | **Complexity** | Counts the steps for several sizes `n` and names the growth: O(1), O(log n), O(n), O(n log n), O(n²), O(n³). The size is a variable such as `n = 10` or the first input |
 | **Generate Code in Another Language** | Writes the same algorithm in Python, C, C++, Java, C#, JavaScript, TypeScript, PHP, Pascal or pseudocode |
 | **Export Flowchart as SVG** | Saves the diagram |
+
+### Arrays, calls and complexity
+
+![A bubble sort: the elements as bars, the index variable j over the element, the swap in green, the counters](media/screenshot-arrays.png)
+
+![The call tree of a recursive Fibonacci function: returned values, repeated calls in orange](media/screenshot-calltree.png)
+
+![The Complexity result: the growth O(n squared) with the steps for each size n](media/screenshot-complexity.png)
 
 ## Commands
 
@@ -65,6 +75,10 @@ npm run package    # .vsix
 ```
 
 Press F5 to start an Extension Development Host. The commands exist only in that window.
+
+The screenshots above are made from the real panel page with the real state of a run: `node tools/screenshots.mjs <dir>` writes
+one HTML page per picture (dark theme); photograph them with a headless browser, for example
+`msedge --headless=new --window-size=760,900 --screenshot=out.png file:///<dir>/arrays.html`.
 
 ## License
 

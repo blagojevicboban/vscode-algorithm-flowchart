@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- README with screenshots; the input row is hidden until the algorithm asks for input.
+
 ## 0.1.0
 
 First version.

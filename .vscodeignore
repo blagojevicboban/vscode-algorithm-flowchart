@@ -9,3 +9,5 @@ node_modules/**
 **/*.map
 *.vsix
 .gitignore
+tools/**
+media/screenshot-*.png
