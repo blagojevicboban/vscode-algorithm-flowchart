@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- **Back:** a button goes one step back. The run is repeated with the same Random numbers and the same input values, so the state is exactly the same as before.
+- **Breakpoints:** Alt+click on a block sets or clears one; Run stops on it.
+- **Input values in advance:** a box under the console; the values are used by the Input blocks before you are asked, and a value entered before a step back is used again.
+- **Export for Moodle:** Export Flowchart as SVG now writes every function in one SVG with the algorithm inside, so Moodle (tiny_algorithm) opens it for editing.
+- **Serbian:** the panel, the messages and the run errors in Serbian (Latin and Cyrillic); setting `algorithm.language`, default follows the display language of VS Code.
+
 ## 0.1.1
 
 - README with screenshots; the input row is hidden until the algorithm asks for input.

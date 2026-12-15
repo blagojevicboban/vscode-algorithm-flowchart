@@ -66,12 +66,16 @@ table.grid td.w { outline: 2px solid #d97706; }
 #calls .ret { opacity: .75; }
 #cxbody { font-size: 12px; margin-top: 4px; }
 #cxbody .big { font-size: 16px; font-weight: 600; }
+g.bp > *:not(text):not(title) { stroke: #dc2626; stroke-width: 3; stroke-dasharray: 5 3; }
+#presets summary { cursor: pointer; font-size: 11px; text-transform: uppercase; opacity: .7; }
+#invals { width: 100%; box-sizing: border-box; min-height: 3.2em; margin-top: 4px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); font-family: var(--vscode-editor-font-family); font-size: 12px; }
 #trace summary { cursor: pointer; font-size: 11px; text-transform: uppercase; opacity: .7; }
 #tracewrap { overflow: auto; max-height: 200px; margin-top: 4px; }
 `;
 
 const SCRIPT = `
 const vscode = acquireVsCodeApi();
+const bps = new Set();
 let fns = [], owners = {}, zoom = 1, lastCursor = 0, view = {state: 'ready', out: '', vars: [], trace: []}, running = false;
 const $ = (id) => document.getElementById(id);
 const chart = $('chart'), sel = $('fn');
@@ -116,7 +120,17 @@ const show = () => {
   $('empty').hidden = !!f;
   chart.hidden = !f;
   mark(lastCursor);
+  markBps();
   markCurrent();
+};
+
+const markBps = () => {
+  chart.querySelectorAll('g.bp').forEach((n) => n.classList.remove('bp'));
+  const f = fns[sel.selectedIndex];
+  if (!f) { return; }
+  for (const id in f.lines) {
+    if (bps.has(f.lines[id])) { const g = chart.querySelector('g[data-id="' + id + '"]'); if (g) { g.classList.add('bp'); } }
+  }
 };
 
 const arrayHtml = (a, shape) => {
@@ -168,24 +182,25 @@ const drawArrays = () => {
   const c = view.counts;
   $('arrbody').innerHTML = list.map((a, k) => {
     const shape = shapeOf[a.name] || a.shape;
-    const head = '<div class="arrhead"><b>' + esc(a.name) + '</b><span class="counts">' + a.length + ' elements' +
-      (a.length > a.items.length ? ' (first ' + a.items.length + ')' : '') + '</span>' +
-      (a.dims === 1 ? '<select data-arr="' + esc(a.name) + '" aria-label="Shape">' + ['bars', 'stack', 'queue', 'tree'].map((s) =>
-        '<option' + (s === shape ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>' : '') + '</div>';
+    const head = '<div class="arrhead"><b>' + esc(a.name) + '</b><span class="counts">' + a.length + ' ' + S.elements +
+      (a.length > a.items.length ? ' (' + S.first + ' ' + a.items.length + ')' : '') + '</span>' +
+      (a.dims === 1 ? '<select data-arr="' + esc(a.name) + '" aria-label="' + S.shape + '">' + ['bars', 'stack', 'queue', 'tree'].map((s) =>
+        '<option value="' + s + '"' + (s === shape ? ' selected' : '') + '>' + S['shape_' + s] + '</option>').join('') + '</select>' : '') + '</div>';
     return '<div class="arr">' + head + (a.dims === 1 ? arrayHtml(a, shape) : gridHtml(a)) + '</div>';
-  }).join('') + (c ? '<div class="counts">compares ' + c.compares + ', reads ' + c.reads + ', writes ' + c.writes + ', swaps ' + c.swaps + '</div>' : '');
+  }).join('') + (c ? '<div class="counts">' + S.compares + ' ' + c.compares + ', ' + S.reads + ' ' + c.reads + ', ' + S.writes + ' ' + c.writes + ', ' + S.swaps + ' ' + c.swaps + '</div>' : '');
   $('arrbody').querySelectorAll('select[data-arr]').forEach((s) => { s.onchange = () => { shapeOf[s.dataset.arr] = s.value; drawArrays(); }; });
 };
 
-const LABEL = {ready: 'Ready', running: 'Running', input: 'Waiting for input', done: 'Finished', error: 'Error'};
+const LABEL = {ready: S.st_ready, running: S.st_running, input: S.st_input, done: S.st_done, error: S.st_error};
 
 const draw = () => {
   const st = view.state;
   const live = st === 'ready' || st === 'running';
-  $('run').textContent = running ? 'Pause' : 'Run';
+  $('run').textContent = running ? S.pause : S.run;
+  $('back').disabled = running || !(view.steps > 0);
   $('run').disabled = !live && !running;
   $('step').disabled = !live || running;
-  $('status').textContent = (LABEL[st] || st) + (view.steps ? ' - step ' + view.steps : '') + (view.blocks ? ' - ' + view.blocks + ' blocks' : '');
+  $('status').textContent = (LABEL[st] || st) + (view.steps ? ' - ' + S.stepn + ' ' + view.steps : '') + (view.blocks ? ' - ' + view.blocks + ' ' + S.blocksn : '');
   const out = $('out');
   out.textContent = (view.out || '') + (view.error ? (view.out && !view.out.endsWith('\\n') ? '\\n' : '') + view.error : '');
   out.className = view.error ? 'err' : '';
@@ -197,13 +212,13 @@ const draw = () => {
     $('inval').focus();
   }
   $('vars').innerHTML = view.vars.length
-    ? '<tr><th>Name</th><th>Type</th><th>Value</th></tr>' + view.vars.map((v) =>
+    ? '<tr><th>' + S.name + '</th><th>' + S.type + '</th><th>' + S.value + '</th></tr>' + view.vars.map((v) =>
         '<tr><td>' + esc(v.name) + '</td><td>' + esc(v.type) + '</td><td class="' + (v.changed ? 'chg' : '') + '">' + esc(v.value) + '</td></tr>').join('')
     : '';
   const names = [];
   view.trace.forEach((r) => Object.keys(r.values).forEach((n) => { if (!names.includes(n)) { names.push(n); } }));
   $('tracetable').innerHTML = view.trace.length
-    ? '<tr><th>Step</th>' + names.map((n) => '<th>' + esc(n) + '</th>').join('') + '</tr>' + view.trace.map((r) =>
+    ? '<tr><th>' + S.stepcol + '</th>' + names.map((n) => '<th>' + esc(n) + '</th>').join('') + '</tr>' + view.trace.map((r) =>
         '<tr><td>' + r.step + '</td>' + names.map((n) => '<td>' + esc(r.values[n] === undefined ? '' : r.values[n]) + '</td>').join('') + '</tr>').join('')
       + (view.traceFull ? '<tr><td colspan="' + (names.length + 1) + '">...</td></tr>' : '')
     : '';
@@ -215,8 +230,8 @@ const draw = () => {
       (n.done && n.value !== null ? ' <span class="ret">= ' + esc(n.value) + '</span>' : '') +
       (n.children.length ? '<ul>' + n.children.map(li).join('') + '</ul>' : '') + '</li>';
     $('calltree').innerHTML = ct.root ? '<ul>' + li(ct.root) + '</ul>' +
-      (ct.hidden ? '<div class="ret">' + ct.hidden + ' more calls are not drawn</div>' : '') + '<div class="ret">' + ct.count + ' calls' +
-      (ct.count ? ', orange = same arguments again' : '') + '</div>' : '<div class="ret">The calls appear here when the algorithm runs or steps.</div>';
+      (ct.hidden ? '<div class="ret">' + ct.hidden + ' ' + S.morecalls + '</div>' : '') + '<div class="ret">' + ct.count + ' ' + S.calls +
+      (ct.count ? ', ' + S.orange : '') + '</div>' : '<div class="ret">' + S.callsempty + '</div>';
   }
   $('tracecount').textContent = view.trace.length ? ' (' + view.trace.length + ')' : '';
   markCurrent();
@@ -226,18 +241,18 @@ const showComplexity = (m) => {
   $('cx').hidden = false; $('cx').open = true;
   const b = $('cxbody');
   if (m.error === 'notarget') {
-    b.textContent = 'No size n found. Put a variable such as n = 10 in the main code, or read n with input.';
+    b.textContent = S.notarget;
     return;
   }
   const pts = m.points.filter((p) => p.steps !== null);
-  let html = '<div class="big">' + esc(m.growth || 'not enough points') + '</div>';
+  let html = '<div class="big">' + esc(m.growth || S.fewpoints) + '</div>';
   if (pts.length > 1) {
     const w = 260, h = 90, mx = Math.max.apply(null, pts.map((p) => p.n)), my = Math.max.apply(null, pts.map((p) => p.steps)) || 1;
     const xy = pts.map((p) => (8 + (w - 16) * p.n / mx).toFixed(1) + ',' + (h - 8 - (h - 16) * p.steps / my).toFixed(1)).join(' ');
     html += '<svg width="' + w + '" height="' + h + '" style="background:#fff;border-radius:4px;margin:4px 0"><polyline points="' + xy +
       '" fill="none" stroke="#2a78d6" stroke-width="2"/></svg>';
   }
-  html += '<table><tr><th>n</th><th>steps</th></tr>' + m.points.map((p) => '<tr><td>' + p.n + '</td><td>' + (p.steps === null ? 'too many steps' : p.steps) + '</td></tr>').join('') + '</table>';
+  html += '<table><tr><th>n</th><th>' + S.stepsh + '</th></tr>' + m.points.map((p) => '<tr><td>' + p.n + '</td><td>' + (p.steps === null ? S.toomany : p.steps) + '</td></tr>').join('') + '</table>';
   b.innerHTML = html;
 };
 
@@ -264,7 +279,15 @@ window.addEventListener('message', (e) => {
 chart.addEventListener('click', (e) => {
   const g = e.target.closest('g[data-id]');
   const f = fns[sel.selectedIndex];
-  if (g && f && f.lines[g.dataset.id]) { vscode.postMessage({type: 'goto', line: f.lines[g.dataset.id]}); }
+  if (!g || !f || !f.lines[g.dataset.id]) { return; }
+  const line = f.lines[g.dataset.id];
+  if (e.altKey) {
+    if (bps.has(line)) { bps.delete(line); } else { bps.add(line); }
+    markBps();
+    vscode.postMessage({type: 'breakpoints', lines: Array.from(bps)});
+    return;
+  }
+  vscode.postMessage({type: 'goto', line});
 });
 sel.onchange = show;
 $('in').onclick = () => { zoom = Math.min(zoom * 1.2, 4); apply(); };
@@ -275,8 +298,11 @@ $('fit').onclick = () => {
   if (f) { zoom = Math.min(1, ($('stage').clientWidth - 40) / (f.width + 16)); apply(); }
 };
 $('run').onclick = () => vscode.postMessage({type: running ? 'pause' : 'run', speed: Number($('speed').value)});
+$('back').onclick = () => vscode.postMessage({type: 'back'});
+let inputTimer = null;
+$('invals').oninput = () => { clearTimeout(inputTimer); inputTimer = setTimeout(() => vscode.postMessage({type: 'inputs', text: $('invals').value}), 400); };
 $('step').onclick = () => vscode.postMessage({type: 'step'});
-$('cxbtn').onclick = () => { $('cx').hidden = false; $('cx').open = true; $('cxbody').textContent = 'Measuring...'; vscode.postMessage({type: 'complexity'}); };
+$('cxbtn').onclick = () => { $('cx').hidden = false; $('cx').open = true; $('cxbody').textContent = S.measuring; vscode.postMessage({type: 'complexity'}); };
 $('reset').onclick = () => vscode.postMessage({type: 'reset'});
 $('speed').onchange = () => vscode.postMessage({type: 'speed', value: Number($('speed').value)});
 const send = () => { const v = $('inval').value; $('inval').value = ''; vscode.postMessage({type: 'input', text: v}); };
@@ -286,31 +312,32 @@ vscode.postMessage({type: 'ready'});
 `;
 
 /** @returns {string} the page */
-export const html = () => `<!DOCTYPE html>
+export const html = (S) => `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
 <style>${CSS}</style></head><body>
 <div id="bar">
-  <button id="run" class="primary">Run</button><button id="step">Step</button><button id="reset">Reset</button>
-  <select id="speed" aria-label="Speed"><option value="700">Slow</option><option value="250" selected>Normal</option>
-    <option value="60">Fast</option><option value="0">Instant</option></select>
+  <button id="run" class="primary">${S.run}</button><button id="back" disabled>${S.back}</button><button id="step">${S.step}</button><button id="reset">${S.reset}</button>
+  <select id="speed" aria-label="${S.speed}"><option value="700">${S.slow}</option><option value="250" selected>${S.normal}</option>
+    <option value="60">${S.fast}</option><option value="0">${S.instant}</option></select>
   <span class="sep"></span>
-  <select id="fn" aria-label="Function"></select>
-  <button id="outz" aria-label="Zoom out">-</button><button id="in" aria-label="Zoom in">+</button>
-  <button id="fit">Fit</button><button id="one">100%</button>
-  <span class="sep"></span><button id="cxbtn" title="Count the steps for several sizes n">Complexity</button>
+  <select id="fn" aria-label="${S.function}"></select>
+  <button id="outz" aria-label="${S.zoomout}">-</button><button id="in" aria-label="${S.zoomin}">+</button>
+  <button id="fit">${S.fit}</button><button id="one">100%</button>
+  <span class="sep"></span><button id="cxbtn" title="${S.cxhint}">${S.complexity}</button>
   <span id="status" role="status"></span>
 </div>
-<div id="stage"><div id="chart"></div><div id="empty" hidden>No blocks found in this file.</div></div>
+<div id="stage"><div id="chart"></div><div id="empty" hidden>${S.noblocks}</div></div>
 <div id="panel">
-  <div><h3>Console</h3><pre id="out"></pre>
-    <div id="inrow" hidden><label id="inlabel" for="inval"></label><input id="inval" autocomplete="off"><button id="inok">OK</button></div>
-    <div id="inerr" role="alert"></div></div>
-  <div><h3>Variables</h3><table id="vars"></table><div id="warn" style="opacity:.6;font-size:11px;margin-top:6px"></div></div>
-  <details id="arrays" hidden open><summary>Arrays</summary><div id="arrbody"></div></details>
-  <details id="calls" hidden><summary>Call tree</summary><div id="calltree"></div></details>
-  <details id="cx" hidden><summary>Complexity</summary><div id="cxbody"></div></details>
-  <details id="trace"><summary>Trace table<span id="tracecount"></span></summary>
+  <div><h3>${S.console}</h3><pre id="out"></pre>
+    <div id="inrow" hidden><label id="inlabel" for="inval"></label><input id="inval" autocomplete="off"><button id="inok">${S.ok}</button></div>
+    <div id="inerr" role="alert"></div>
+    <details id="presets"><summary>${S.inputs}</summary><textarea id="invals" aria-label="${S.inputs}" placeholder="${S.inputshint}"></textarea></details></div>
+  <div><h3>${S.variables}</h3><table id="vars"></table><div id="warn" style="opacity:.6;font-size:11px;margin-top:6px"></div></div>
+  <details id="arrays" hidden open><summary>${S.arrays}</summary><div id="arrbody"></div></details>
+  <details id="calls" hidden><summary>${S.calltree}</summary><div id="calltree"></div></details>
+  <details id="cx" hidden><summary>${S.complexity}</summary><div id="cxbody"></div></details>
+  <details id="trace"><summary>${S.trace}<span id="tracecount"></span></summary>
     <div id="tracewrap"><table id="tracetable"></table></div></details>
 </div>
-<script>${SCRIPT}</script></body></html>`;
+<script>const S = ${JSON.stringify(S).replace(/</g, '\\u003c')};${SCRIPT}</script></body></html>`;

@@ -35,16 +35,24 @@ export class Session {
     /**
      * @param {object} program program model
      * @param {object} [options]
-     * @param {?number} [options.seed] seed of Random
+     * @param {?number} [options.seed] seed of Random (the same in every run of this session, so a step back repeats it)
+     * @param {string[]} [options.inputs] values for the Input blocks, used before the user is asked
      */
     constructor(program, options = {}) {
         this.program = program;
         this.options = options;
+        this.seed = options.seed ?? Math.floor(Math.random() * 2147483646) + 1;
         this.reset();
     }
 
-    /** Start again. */
-    reset() {
+    /**
+     * Start again.
+     *
+     * @param {string[]} [inputs] values for the Input blocks (default: the ones of the options)
+     */
+    reset(inputs = this.options.inputs || []) {
+        this.queue = inputs.slice();
+        this.inputs = []; // The values the run has read.
         this.calls = usesCalls(this.program);
         this.tree = this.calls ? new CallTreeModel() : null;
         this.track = usesArrays(this.program);
@@ -55,7 +63,7 @@ export class Session {
         this.arrays = [];
         this.counts = null;
         this.history = new Map();
-        this.gen = execute(this.program, {seed: this.options.seed ?? null, calls: this.calls, track: this.track});
+        this.gen = execute(this.program, {seed: this.seed, calls: this.calls, track: this.track});
         this.state = 'ready'; // Ready, running, input, done or error.
         this.out = '';
         this.current = null;
@@ -159,6 +167,13 @@ export class Session {
                     this.out += ev.text;
                 } else if (ev.event === 'branch') {
                     this.branch = {id: ev.id, taken: ev.taken, branch: ev.branch};
+                } else if (ev.event === 'input' && this.queue.length) {
+                    // A value that is already there (given in advance, or entered before a step back).
+                    const text = this.queue.shift();
+                    parseInputValue(text, ev.type);
+                    this.out += `${text}\n`;
+                    this.inputs.push(text);
+                    this.feed = text;
                 } else if (ev.event === 'input') {
                     this.state = 'input';
                     this.waiting = {name: ev.name, type: ev.type};
@@ -203,10 +218,29 @@ export class Session {
         }
         this.inputError = '';
         this.out += `${text}\n`;
+        this.inputs.push(text);
         this.feed = text;
         this.waiting = null;
         this.state = 'running';
         return this.step();
+    }
+
+    /**
+     * One step back: the run starts again with the same seed and the same input values and stops one step earlier. The
+     * values already read are used again when the run goes forward.
+     *
+     * @returns {object} view
+     */
+    back() {
+        if (this.steps < 1) {
+            return this.view();
+        }
+        const target = this.steps - 1;
+        this.reset([...this.inputs, ...this.queue]);
+        while (this.steps < target && (this.state === 'ready' || this.state === 'running')) {
+            this.step();
+        }
+        return this.view();
     }
 
     /** @returns {?object} the call tree for the panel (null when the program has one function) */

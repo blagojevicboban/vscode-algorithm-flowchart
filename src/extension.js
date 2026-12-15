@@ -4,8 +4,9 @@
  * @license GPL-3.0-or-later
  */
 const vscode = require('vscode');
-const {convert, Session, estimateComplexity, generate, languages, languageLabels} = require('./engine.js');
+const {convert, Session, estimateComplexity, generate, languages, languageLabels, renderAll, setLanguage} = require('./engine.js');
 const {html} = require('./webview.js');
+const {strings, pickLanguage} = require('./i18n.js');
 
 let panel = null;
 let source = null; // The text document shown.
@@ -18,11 +19,20 @@ let running = false;
 let speed = 250;
 let runTimer = null;
 let timer = null;
+let breakpoints = new Set(); // Lines of the source with a breakpoint (set with Alt+click in the panel).
+let presetInputs = []; // Values for the Input blocks, given in advance.
+let T = strings('en');
 const diagnostics = vscode.languages.createDiagnosticCollection('algorithm');
 const currentLine = vscode.window.createTextEditorDecorationType({
     isWholeLine: true,
     backgroundColor: new vscode.ThemeColor('editor.findMatchHighlightBackground'),
 });
+
+const applyLanguage = () => {
+    const code = pickLanguage(vscode.workspace.getConfiguration('algorithm').get('language'), vscode.env.language);
+    setLanguage(code);
+    T = strings(code);
+};
 
 const supported = (doc) => doc && ['python', 'c', 'cpp', 'java', 'csharp', 'pseudocode', 'plaintext'].includes(doc.languageId);
 const post = (m) => panel && panel.webview.postMessage(m);
@@ -53,7 +63,7 @@ const stopRun = () => {
 
 const ensureSession = () => {
     if (!session && program) {
-        session = new Session(program);
+        session = new Session(program, {inputs: presetInputs});
     }
     return session;
 };
@@ -65,13 +75,21 @@ const tick = () => {
     }
     const n = speed === 0 ? 5000 : 1;
     let view = null;
+    let stopped = false;
     for (let k = 0; k < n; k++) {
         view = session.step();
         if (view.state !== 'running' && view.state !== 'ready') {
             break;
         }
+        if (view.current && breakpoints.has(idLine[view.current])) {
+            stopped = true;
+            break;
+        }
     }
-    if (view.state === 'running' || view.state === 'ready') {
+    if (stopped) {
+        running = false;
+        pushState();
+    } else if (view.state === 'running' || view.state === 'ready') {
         pushState();
         runTimer = setTimeout(tick, speed);
     } else {
@@ -94,7 +112,7 @@ const refresh = (force) => {
     try {
         result = convert(text, doc.languageId);
     } catch (err) {
-        post({type: 'update', functions: [], status: 'Cannot draw: ' + err.message});
+        post({type: 'update', functions: [], status: T.cannotdraw + err.message});
         return;
     }
     stopRun();
@@ -106,7 +124,7 @@ const refresh = (force) => {
         const line = Math.max(0, Math.min((w.line || 1) - 1, doc.lineCount - 1));
         return new vscode.Diagnostic(doc.lineAt(line).range, w.text, vscode.DiagnosticSeverity.Warning);
     }));
-    const status = result.warnings.length ? `${result.warnings.length} warnings (see Problems)` : '';
+    const status = result.warnings.length ? `${result.warnings.length} ${T.warnings}` : '';
     post({type: 'update', functions: result.functions, status, blocks: result.blocks});
     decorate(null);
 };
@@ -138,7 +156,7 @@ const show = async(uri) => {
         source = editor.document;
     }
     if (!source) {
-        vscode.window.showInformationMessage('Open a Python, C, C++, Java, C# or pseudocode file first.');
+        vscode.window.showInformationMessage(T.openfile);
         return;
     }
     if (panel) {
@@ -148,7 +166,7 @@ const show = async(uri) => {
     }
     panel = vscode.window.createWebviewPanel('algorithmFlowchart', 'Flowchart', {viewColumn: vscode.ViewColumn.Beside, preserveFocus: true},
         {enableScripts: true, retainContextWhenHidden: true});
-    panel.webview.html = html();
+    panel.webview.html = html(T);
     panel.onDidDispose(() => {
         stopRun();
         session = null;
@@ -201,6 +219,22 @@ const show = async(uri) => {
                     estimateComplexity(program).then((r) => post({type: 'complexity', ...r}));
                 }
                 break;
+            case 'back':
+                if (ensureSession()) {
+                    stopRun();
+                    session.back();
+                    pushState();
+                }
+                break;
+            case 'breakpoints':
+                breakpoints = new Set((m.lines || []).map(Number));
+                break;
+            case 'inputs':
+                presetInputs = String(m.text || '').split(/\r?\n/).filter((l) => l.trim() !== '');
+                stopRun();
+                session = null;
+                pushState();
+                break;
             case 'reset':
                 stopRun();
                 session = null;
@@ -219,13 +253,13 @@ const generateCode = async(uri) => {
     let prog = program;
     if (chosen || !prog || (doc && doc !== source)) {
         if (!doc) {
-            vscode.window.showInformationMessage('Open a Python, C, C++, Java, C# or pseudocode file first.');
+            vscode.window.showInformationMessage(T.openfile);
             return;
         }
         prog = convert(doc.getText(), doc.languageId).program;
     }
     const pick = await vscode.window.showQuickPick(languages.map((id) => ({label: languageLabels[id], id})),
-        {placeHolder: 'Generate the algorithm in...'});
+        {placeHolder: T.generatein});
     if (!pick) {
         return;
     }
@@ -235,21 +269,30 @@ const generateCode = async(uri) => {
     await vscode.window.showTextDocument(generated, vscode.ViewColumn.Beside);
 };
 
+/** Every function in one SVG with the model of the algorithm inside: Moodle (tiny_algorithm) opens it for editing. */
 const exportSvg = async() => {
-    if (!lastSvg) {
-        vscode.window.showInformationMessage('Draw a flowchart first.');
+    if (!program) {
+        vscode.window.showInformationMessage(T.drawfirst);
         return;
     }
     const uri = await vscode.window.showSaveDialog({filters: {SVG: ['svg']},
         defaultUri: source ? vscode.Uri.file(source.fileName + '.svg') : undefined});
     if (uri) {
-        const svg = lastSvg.replace('<svg ', '<svg style="background:#fff" ');
-        await vscode.workspace.fs.writeFile(uri, Buffer.from(svg, 'utf8'));
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(renderAll(program), 'utf8'));
     }
 };
 
 exports.activate = (context) => {
+    applyLanguage();
     context.subscriptions.push(
+        vscode.workspace.onDidChangeConfiguration((e) => {
+            if (e.affectsConfiguration('algorithm.language')) {
+                applyLanguage();
+                if (panel) {
+                    panel.webview.html = html(T);
+                }
+            }
+        }),
         diagnostics,
         currentLine,
         vscode.commands.registerCommand('algorithm.showFlowchart', show),

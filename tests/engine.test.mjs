@@ -127,3 +127,123 @@ test('array view: values, index marks, swap, counts', async () => {
     assert.ok(v.counts && v.counts.swaps >= 2);
     assert.equal(v.arrays[0].shape, 'bars');
 });
+
+const runTo = (ses, steps) => {
+    let v = ses.view();
+    while (v.steps < steps && (v.state === 'ready' || v.state === 'running')) {
+        v = ses.step();
+    }
+    return v;
+};
+const snap = (v) => JSON.stringify({state: v.state, out: v.out, current: v.current, vars: v.vars.map((x) => [x.name, x.value]), steps: v.steps});
+
+test('session: step back gives the same state as before (with input and Random)', async () => {
+    const {Session} = await import(pathToFileURL(out).href);
+    const code = 'n = int(input())\ns = 0\nfor i in range(1, n + 1):\n    s = s + random(10)\n    print(s)\n';
+    const r = convert(code, 'python');
+    const ses = new Session(r.program, {inputs: ['5']});
+    runTo(ses, 9);
+    const at9 = snap(runTo(ses, 9));
+    const at6 = (() => {
+        const other = new Session(r.program, {inputs: ['5'], seed: ses.seed});
+        return snap(runTo(other, 6));
+    })();
+    runTo(ses, 12);
+    ses.back();
+    ses.back();
+    ses.back();
+    assert.equal(snap(ses.view()), at9);
+    ses.back(); ses.back(); ses.back();
+    assert.equal(snap(ses.view()), at6);
+    // Forward again repeats the same values (the same Random numbers, the input already read).
+    const forward = snap(runTo(ses, 12));
+    const fresh = new Session(r.program, {inputs: ['5'], seed: ses.seed});
+    assert.equal(forward, snap(runTo(fresh, 12)));
+});
+
+test('session: step back reuses a typed input and works at the first step', async () => {
+    const {Session} = await import(pathToFileURL(out).href);
+    const r = convert('n = int(input())\nprint(n * 2)\n', 'python');
+    const ses = new Session(r.program);
+    let v = ses.step();
+    while (v.state === 'running') {
+        v = ses.step();
+    }
+    assert.equal(v.state, 'input');
+    ses.provide('21');
+    runTo(ses, 99);
+    assert.match(ses.view().out, /42\n$/);
+    ses.back();
+    // Going forward asks nothing: 21 was read already.
+    const v2 = runTo(ses, 99);
+    assert.equal(v2.state, 'done');
+    assert.match(v2.out, /42\n$/);
+    ses.reset();
+    assert.equal(ses.back().steps, 0);
+});
+
+test('session: values given in advance are read without asking, a wrong one is an error', async () => {
+    const {Session} = await import(pathToFileURL(out).href);
+    const r = convert('a = int(input())\nb = int(input())\nprint(a + b)\n', 'python');
+    const ok = new Session(r.program, {inputs: ['3', '4']});
+    assert.match(runTo(ok, 99).out, /7\n$/);
+    const bad = new Session(r.program, {inputs: ['3', 'x']});
+    assert.equal(runTo(bad, 99).state, 'error');
+    const short = new Session(r.program, {inputs: ['3']});
+    assert.equal(runTo(short, 99).state, 'input');
+});
+
+test('Moodle export: the SVG of the whole program carries the model, so tiny_algorithm can open it again', async () => {
+    const {renderAll, extractModel} = await import(pathToFileURL(out).href);
+    const r = convert('def f(x):\n    return x + 1\n\nn = int(input())\nprint(f(n))\n', 'python');
+    const svg = renderAll(r.program);
+    assert.match(svg, /^<svg /);
+    assert.ok(svg.includes('<metadata id="algorithm-model">'));
+    const back = extractModel(svg);
+    assert.equal(back.functions.length, r.program.functions.length);
+    assert.deepEqual(back.functions.map((f) => f.name), r.program.functions.map((f) => f.name));
+});
+
+test('language: the run errors follow the language of the engine', async () => {
+    const {setLanguage, Session} = await import(pathToFileURL(out).href);
+    const code = 'x = 1 / 0\n';
+    const err = () => {
+        const ses = new Session(convert(code, 'python').program);
+        let v = ses.step();
+        while (v.state === 'running') {
+            v = ses.step();
+        }
+        return v.error;
+    };
+    setLanguage('en');
+    const en = err();
+    setLanguage('sr_lt');
+    const lt = err();
+    setLanguage('sr_cr');
+    const cr = err();
+    setLanguage('en');
+    assert.ok(en && lt && cr);
+    assert.notEqual(lt, en);
+    assert.notEqual(cr, lt);
+    assert.equal(err(), en, 'back to English');
+    assert.match(cr, /[Ѐ-ӿ]/);
+});
+
+test('i18n: Serbian texts, Cyrillic by transliteration with the protected parts kept, language choice', async () => {
+    const i18n = join(dir, 'i18n.mjs');
+    await esbuild.build({entryPoints: ['src/i18n.js'], bundle: true, format: 'esm', platform: 'node', outfile: i18n, logLevel: 'silent'});
+    const {strings, toCyrillic, pickLanguage, EN} = await import(pathToFileURL(i18n).href);
+    assert.equal(toCyrillic('Ljubav, njiva i džem'), 'Љубав, њива и џем');
+    assert.equal(toCyrillic('Dodaj «n = 10» u kod'), 'Додај n = 10 у код');
+    const lt = strings('sr_lt');
+    const cr = strings('sr_cr');
+    assert.deepEqual(Object.keys(lt).sort(), Object.keys(EN).sort(), 'every key is translated');
+    assert.ok(!Object.values(lt).some((t) => /[«»]/.test(t)) && !Object.values(cr).some((t) => /[«»]/.test(t)));
+    assert.match(cr.notarget, /n = 10/);
+    assert.equal(strings('xx').run, 'Run');
+    assert.equal(pickLanguage('auto', 'sr'), 'sr_lt');
+    assert.equal(pickLanguage('auto', 'en-US'), 'en');
+    assert.equal(pickLanguage('sr_cr', 'en'), 'sr_cr');
+    // Serbian is ekavian: no ije / je where the Croatian form is used.
+    assert.ok(!Object.values(lt).some((t) => /rješ|vrijed|poslije|promjenljiv|mijenj|cijel/i.test(t)));
+});

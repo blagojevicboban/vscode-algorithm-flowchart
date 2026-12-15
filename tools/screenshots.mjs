@@ -10,10 +10,10 @@ const out = path.resolve(process.argv[2] || 'shots');
 fs.mkdirSync(out, {recursive: true});
 const built = path.join(out, '_engine.mjs');
 await esbuild.build({
-    stdin: {contents: "export * from './src/engine.js'; export {html} from './src/webview.js';", resolveDir: process.cwd()},
+    stdin: {contents: "export * from './src/engine.js'; export {html} from './src/webview.js'; export {strings} from './src/i18n.js';", resolveDir: process.cwd()},
     bundle: true, format: 'esm', platform: 'node', outfile: built, logLevel: 'silent',
 });
-const {convert, Session, estimateComplexity, html} = await import(pathToFileURL(built).href);
+const {convert, Session, estimateComplexity, html, strings, setLanguage} = await import(pathToFileURL(built).href);
 
 const THEME = `<style>:root{--vscode-font-family:'Segoe UI',Arial,sans-serif;--vscode-editor-font-family:Consolas,monospace;
 --vscode-foreground:#cccccc;--vscode-editor-background:#1e1e1e;--vscode-panel-border:#3c3c3c;
@@ -22,8 +22,8 @@ const THEME = `<style>:root{--vscode-font-family:'Segoe UI',Arial,sans-serif;--v
 --vscode-input-background:#3c3c3c;--vscode-input-foreground:#cccccc;}
 body{background:#1e1e1e}</style>`;
 
-const page = (messages, after = '') => {
-    let h = html().replace('<script>', '<script>window.acquireVsCodeApi=()=>({postMessage(){},setState(){}});');
+const page = (messages, after = '', lang = 'en') => {
+    let h = html(strings(lang)).replace('<script>', '<script>window.acquireVsCodeApi=()=>({postMessage(){},setState(){}});');
     h = h.replace('</head>', `${THEME}</head>`);
     const run = messages.map((m) => `window.dispatchEvent(new MessageEvent('message',{data:${JSON.stringify(m)}}));`).join('\n');
     return h.replace('</body>', `<script>${run}${after}</script></body>`);
@@ -37,13 +37,14 @@ const advance = (ses, until, max = 400) => {
     return v;
 };
 
-const scenario = (name, code, lang, drive, extra = [], after = '') => {
+const scenario = (name, code, lang, drive, extra = [], after = '', ui = 'en') => {
+    setLanguage(ui);
     const r = convert(code, lang);
     const ses = new Session(r.program);
     drive(ses);
     const view = ses.view();
     const msgs = [{type: 'update', functions: r.functions, status: '', blocks: r.blocks}, {type: 'state', view, running: false}, ...extra];
-    fs.writeFileSync(path.join(out, `${name}.html`), page(msgs, after));
+    fs.writeFileSync(path.join(out, `${name}.html`), page(msgs, after, ui));
     console.log(name, view.state, 'step', view.steps);
 };
 
@@ -77,4 +78,11 @@ const cx = await estimateComplexity(nested.program);
 scenario('complexity', NESTED, 'python', (ses) => {
     advance(ses, (x) => x.steps > 25);
 }, [{type: 'complexity', ...cx}]);
+// The same panel in Serbian (the texts of the diagram come from the Moodle plugin).
+scenario('serbian', PRIMES, 'python', (ses) => {
+    advance(ses, (x) => x.state === 'input');
+    ses.provide('20');
+    advance(ses, (x) => x.steps > 70 && x.out.split('\n').filter(Boolean).length >= 4);
+}, [], "document.getElementById('calls').open = true;", 'sr_lt');
+setLanguage('en');
 fs.rmSync(built);

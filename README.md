@@ -26,16 +26,17 @@ the **Problems** panel.
 
 | Feature | What it does |
 |---|---|
-| Click a block | Jumps to its line of code |
+| Click a block | Jumps to its line of code; **Alt+click** sets or clears a breakpoint (red dashed block), Run stops there |
 | Cursor in the editor | Marks the block (blue) |
-| **Run / Pause / Step / Reset** | Runs the algorithm; speed from Slow to Instant; the running block (yellow) and its line are marked, the branch taken is green |
+| **Run / Pause / Back / Step / Reset** | Runs the algorithm; speed from Slow to Instant; the running block (yellow) and its line are marked, the branch taken is green. **Back** goes one step back (the run is repeated with the same Random numbers and the same input) |
+| Input values | A box under the console: values for the Input blocks, one per line, used before you are asked |
 | Console | Output, and an input field when the algorithm reads a value |
 | Variables, Trace table | Values at the current step, changed values highlighted; one trace row per change |
 | Call tree | Calls of functions as a tree, returned values, repeated calls in orange (a memory would skip them) |
 | Arrays | Bars, stack, queue, binary tree (heap) or matrix; index variables over the elements, reads, writes, swaps, comparison counters; `@range low high` in a block comment marks a range |
 | **Complexity** | Counts the steps for several sizes `n` and names the growth: O(1), O(log n), O(n), O(n log n), O(n²), O(n³). The size is a variable such as `n = 10` or the first input |
 | **Generate Code in Another Language** | Writes the same algorithm in Python, C, C++, Java, C#, JavaScript, TypeScript, PHP, Pascal or pseudocode |
-| **Export Flowchart as SVG** | Saves the diagram |
+| **Export Flowchart as SVG** | Saves every function in one SVG with the algorithm inside: [Moodle](https://github.com/blagojevicboban/moodle-tiny_algorithm) (tiny_algorithm) opens it again for editing |
 
 ### Arrays, calls and complexity
 
@@ -54,6 +55,9 @@ the **Problems** panel.
 ## Settings
 
 - `algorithm.liveUpdate` (default on): redraw while typing.
+- `algorithm.language`: `auto` (the display language of VS Code), `en`, `sr_lt` (Srpski) or `sr_cr` (Српски). The panel, the messages and the run errors follow it; the text inside the diagram blocks is the same in every language.
+
+![The same panel in Serbian](media/screenshot-serbian.png)
 
 ## Privacy
 

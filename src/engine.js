@@ -7,7 +7,28 @@ import {importPython} from '../../moodle-tiny_algorithm/amd/src/codeimport.js';
 import {detectCodeLang, importCFamily} from '../../moodle-tiny_algorithm/amd/src/codeimport_c.js';
 import {importPseudocode, looksLikePseudo} from '../../moodle-tiny_algorithm/amd/src/codeimport_pseudo.js';
 import {walk} from '../../moodle-tiny_algorithm/amd/src/model.js';
-import {renderFunction} from '../../moodle-tiny_algorithm/amd/src/render.js';
+import {renderFunction, renderProgram, extractModel} from '../../moodle-tiny_algorithm/amd/src/render.js';
+import {STR, setStrings} from '../../moodle-tiny_algorithm/amd/src/strings.js';
+import LANG from './lang.generated.json';
+
+export {extractModel};
+
+/**
+ * The language of the texts of the engine (block names, errors): en, sr_lt or sr_cr.
+ *
+ * @param {string} code
+ */
+export const setLanguage = (code) => {
+    setStrings({...STR.en, ...(LANG[code] || {})});
+};
+
+/**
+ * Every function of the program in one SVG; the model of the algorithm is inside, so Moodle (tiny_algorithm) can open it.
+ *
+ * @param {object} program
+ * @returns {string}
+ */
+export const renderAll = (program) => renderProgram(program);
 
 import {generate, languages, languageLabels} from '../../moodle-tiny_algorithm/amd/src/codegen.js';
 import {DEFAULT_SIZES, classify, measure, sizeTargets} from '../../moodle-tiny_algorithm/amd/src/complexity.js';
