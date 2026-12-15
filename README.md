@@ -9,6 +9,8 @@ It uses the same engine as the Moodle plugins
 
 ![The flowchart of a program while it runs: the running block, the branch taken, the console and the variables](media/screenshot-flowchart-run.png)
 
+![The editor and the panel: Show Flowchart and Run Tests above the code, the values of the variables at the end of the lines, the line that runs](media/screenshot-editor.png)
+
 ## Languages
 
 Python, JavaScript, TypeScript, C, C++, Java, C# and pseudocode (`.alg`, `.pseudo`; `end if`, `<-`, `:=`, `then`, Serbian keywords too).
@@ -35,8 +37,8 @@ the **Problems** panel.
 | **Run / Pause / Back / Step / Reset** | Runs the algorithm; speed from Slow to Instant; the running block (yellow) and its line are marked, the branch taken is green. **Back** goes one step back (the run is repeated with the same Random numbers and the same input) |
 | Input values | A box under the console: values for the Input blocks, one per line, used before you are asked |
 | Console | Output, and an input field when the algorithm reads a value |
-| CodeLens | Show Flowchart above every function and Run Tests above a file with a tests file (setting `algorithm.codeLens`) |
-| Inline values | The values of the variables at the end of the lines of code while the algorithm runs, like a debugger (setting `algorithm.inlineValues`) |
+| CodeLens | **Show Flowchart** above every function opens the panel on it; **Run Tests** at the top of a file that has a tests file (setting `algorithm.codeLens`) |
+| Inline values | The values of the variables at the end of the lines of code while the algorithm runs, like a debugger; the line that runs is marked (setting `algorithm.inlineValues`) |
 | Variables, Trace table | Values at the current step, changed values highlighted; one trace row per change |
 | Call tree | Calls of functions as a tree, returned values, repeated calls in orange (a memory would skip them) |
 | Arrays | Bars, stack, queue, binary tree (heap) or matrix; index variables over the elements, reads, writes, swaps, comparison counters; `@range low high` in a block comment marks a range |

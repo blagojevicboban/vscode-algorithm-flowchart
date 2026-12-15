@@ -10,10 +10,10 @@ const out = path.resolve(process.argv[2] || 'shots');
 fs.mkdirSync(out, {recursive: true});
 const built = path.join(out, '_engine.mjs');
 await esbuild.build({
-    stdin: {contents: "export * from './src/engine.js'; export {html} from './src/webview.js'; export {strings} from './src/i18n.js';", resolveDir: process.cwd()},
+    stdin: {contents: "export * from './src/engine.js'; export {html} from './src/webview.js'; export {strings} from './src/i18n.js'; export {inlineText} from './src/inline.js';", resolveDir: process.cwd()},
     bundle: true, format: 'esm', platform: 'node', outfile: built, logLevel: 'silent',
 });
-const {convert, Session, estimateComplexity, html, strings, setLanguage, runTests, normalize} = await import(pathToFileURL(built).href);
+const {convert, Session, estimateComplexity, html, strings, setLanguage, runTests, normalize, inlineText} = await import(pathToFileURL(built).href);
 
 const THEME = `<style>:root{--vscode-font-family:'Segoe UI',Arial,sans-serif;--vscode-editor-font-family:Consolas,monospace;
 --vscode-foreground:#cccccc;--vscode-editor-background:#1e1e1e;--vscode-panel-border:#3c3c3c;
@@ -88,6 +88,50 @@ scenario('tests', PRIMES, 'python', (ses) => {
     advance(ses, (x) => x.state === 'done', 2000);
 }, [{type: 'tests', file: 'sum.py.tests.json', results: ran.map((r, i) => ({name: cases[i].name, pass: r.pass,
     actual: normalize(r.actual), expected: cases[i].expected, error: r.error}))}]);
+// If and Else inside a loop: the branches, the join, the loop back.
+const BRANCHES = 'n = int(input())\ns = 0\nfor i in range(1, n + 1):\n    if i % 2 == 0:\n        s = s + i\n    if i > 3:\n        s = s + 1\n    else:\n        s = s - 1\nprint(s)\n';
+scenario('branches', BRANCHES, 'python', (ses) => {
+    advance(ses, (x) => x.state === 'input');
+    ses.provide('5');
+    advance(ses, (x) => x.steps > 40);
+});
+// The editor next to the panel: CodeLens above the function, the values at the end of the lines, the line that runs.
+const EDITOR = 'def total(n):\n    s = 0\n    for i in range(1, n + 1):\n        if i % 2 == 0:\n            s = s + i\n    return s\n\n\nprint(total(6))\n';
+{
+    setLanguage('en');
+    const r = convert(EDITOR, 'python');
+    const ses = new Session(r.program);
+    advance(ses, (x) => x.steps > 11);
+    const view = ses.view();
+    const lineOf = {};
+    r.functions.forEach((f) => Object.assign(lineOf, f.lines));
+    const current = lineOf[view.current] || 0;
+    const rows = EDITOR.split('\n').slice(0, -1);
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const color = (s) => esc(s).replace(/\b(def|for|in|if|return|range|print)\b/g, '<span style="color:#c586c0">$1</span>')
+        .replace(/\b(\d+)\b/g, '<span style="color:#b5cea8">$1</span>');
+    let body = '';
+    rows.forEach((text, i) => {
+        const no = i + 1;
+        if (no === 1) {
+            body += '<div class="lens">Show Flowchart | Run Tests</div>';
+        }
+        const inline = view.state !== 'ready' && text.trim() ? inlineText(text, view.vars) : '';
+        body += `<div class="row${no === current ? ' cur' : ''}"><span class="no">${no}</span><span class="code">${color(text) || ' '}</span>` +
+            (inline ? `<span class="inl">${esc(inline)}</span>` : '') + '</div>';
+    });
+    fs.writeFileSync(path.join(out, 'editor-code.html'), `<body style="margin:0;background:#1e1e1e;color:#d4d4d4;font:14px/22px Consolas,monospace">
+<style>.row{display:flex;white-space:pre;padding-right:12px}.row.cur{background:#3b3a1f}.no{width:44px;text-align:right;padding-right:16px;color:#6e7681}
+.inl{margin-left:28px;color:#8b949e;font-style:italic;opacity:.9}.lens{margin-left:60px;color:#8b949e;font:12px/20px 'Segoe UI',Arial,sans-serif}
+.tab{background:#252526;color:#ccc;padding:8px 16px;font:13px 'Segoe UI',Arial,sans-serif;border-bottom:1px solid #3c3c3c}</style>
+<div class="tab">total.py</div>${body}`);
+    const msgs = [{type: 'update', functions: r.functions, status: '', blocks: r.blocks}, {type: 'state', view, running: false}];
+    fs.writeFileSync(path.join(out, 'editor-panel.html'), page(msgs, '', 'en'));
+    fs.writeFileSync(path.join(out, 'editor.html'), '<body style="margin:0;background:#1e1e1e;display:flex;height:100vh">' +
+        '<iframe src="editor-code.html" style="width:560px;height:100%;border:0;border-right:1px solid #3c3c3c"></iframe>' +
+        '<iframe src="editor-panel.html" style="flex:1;height:100%;border:0"></iframe>');
+    console.log('editor', view.state, 'line', current);
+}
 // The same panel in Serbian (the texts of the diagram come from the Moodle plugin).
 scenario('serbian', PRIMES, 'python', (ses) => {
     advance(ses, (x) => x.state === 'input');
