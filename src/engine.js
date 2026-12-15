@@ -16,6 +16,7 @@ import {STR, setStrings} from '../../moodle-tiny_algorithm/amd/src/strings.js';
 import LANG from './lang.generated.json';
 
 export {extractModel};
+export {exportDrawio} from './drawio.js';
 
 /**
  * The language of the texts of the engine (block names, errors): en, sr_lt or sr_cr.
@@ -108,7 +109,9 @@ export const convertFile = async(code, languageId, fileName = '') => {
         return shape({program: r.program, warnings: asWarnings(r.warnings)}, 'fprg');
     }
     if (/\.(drawio|dio)$/i.test(fileName)) {
-        const r = await importDrawio(code, {name: 'Program'});
+        // The importer reads one graph: of a file with several pages (one per function) the first page.
+        const pages = code.match(/<diagram\b[\s\S]*?<\/diagram>/g);
+        const r = await importDrawio(pages && pages.length > 1 ? pages[0] : code, {name: 'Program'});
         return shape({program: r.program, warnings: asWarnings(r.warnings), blocks: r.blocks}, 'drawio');
     }
     return convert(code, languageId);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+- **Export to draw.io:** the command **Algorithm: Export Flowchart as draw.io** saves a `.drawio` file, one page per function, with the same layout as the panel: boxes with their text and arrows glued to them (so they follow when a box is moved in draw.io). The file opens again with the importer of this extension (a file with several pages: the first page).
+
 ## 0.9.0
 
 - **CodeLens above the functions:** every function (Python, JavaScript, TypeScript, C, C++, Java, C#) gets a **Show Flowchart** lens that opens the panel on that function. A file with a `<file>.tests.json` also gets **Run Tests** at the top. Setting `algorithm.codeLens` (default on).

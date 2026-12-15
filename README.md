@@ -35,6 +35,7 @@ the **Problems** panel.
 | **Run / Pause / Back / Step / Reset** | Runs the algorithm; speed from Slow to Instant; the running block (yellow) and its line are marked, the branch taken is green. **Back** goes one step back (the run is repeated with the same Random numbers and the same input) |
 | Input values | A box under the console: values for the Input blocks, one per line, used before you are asked |
 | Console | Output, and an input field when the algorithm reads a value |
+| Export to draw.io | Every function as a page of a `.drawio` file, arrows glued to the boxes; opens again here |
 | CodeLens | Show Flowchart above every function and Run Tests above a file with a tests file (setting `algorithm.codeLens`) |
 | Inline values | The values of the variables at the end of the lines of code while the algorithm runs, like a debugger (setting `algorithm.inlineValues`) |
 | Variables, Trace table | Values at the current step, changed values highlighted; one trace row per change |

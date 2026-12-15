@@ -4,7 +4,7 @@
  * @license GPL-3.0-or-later
  */
 const vscode = require('vscode');
-const {convertFile, generate, languages, languageLabels, renderAll, setLanguage, normalize, cleanTest} = require('./engine.js');
+const {convertFile, generate, languages, languageLabels, renderAll, exportDrawio, setLanguage, normalize, cleanTest} = require('./engine.js');
 const {Runner} = require('./runner.js');
 const {InlineValues} = require('./inline.js');
 const {findFunctions} = require('./functions.js');
@@ -478,6 +478,19 @@ const exportSvg = async() => {
     }
 };
 
+/** Every function as a page of a draw.io file (opens again with the importer). */
+const exportDrawioFile = async() => {
+    if (!program) {
+        vscode.window.showInformationMessage(T.drawfirst);
+        return;
+    }
+    const uri = await vscode.window.showSaveDialog({filters: {'draw.io': ['drawio']},
+        defaultUri: source ? vscode.Uri.file(source.fileName + '.drawio') : undefined});
+    if (uri) {
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(exportDrawio(program), 'utf8'));
+    }
+};
+
 exports.activate = (context) => {
     applyLanguage();
     context.subscriptions.push(
@@ -494,6 +507,7 @@ exports.activate = (context) => {
         inlineDeco,
         vscode.commands.registerCommand('algorithm.showFlowchart', show),
         vscode.commands.registerCommand('algorithm.exportSvg', exportSvg),
+        vscode.commands.registerCommand('algorithm.exportDrawio', exportDrawioFile),
         vscode.commands.registerCommand('algorithm.generateCode', generateCode),
         vscode.commands.registerCommand('algorithm.showFunction', async(uri, name) => {
             pendingSelect = name;

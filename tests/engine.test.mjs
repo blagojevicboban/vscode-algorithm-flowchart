@@ -390,3 +390,21 @@ test('functions: where the functions of a file start, per language', async () =>
     assert.deepEqual(names('while (x) {}\nfor (int i = 0; i < 3; i++) {}\n', 'c'), []);
     assert.deepEqual(names('def a(): pass', 'plaintext'), []);
 });
+
+test('draw.io export: the file opens again with the importer and runs the same', async () => {
+    const eng = await import(pathToFileURL(out).href);
+    const src = ['n = int(input())', 's = 0', 'i = 1', 'while i <= n:', '    s = s + i', '    i = i + 1', 'if s > 5:', '    print(s)',
+        'else:', '    print(0)', ''].join('\n');
+    const r = eng.convert(src, 'python');
+    const xml = eng.exportDrawio(r.program);
+    assert.match(xml, /^<mxfile/);
+    assert.ok(/shape=parallelogram/.test(xml) && /rhombus/.test(xml) && /source="f0b/.test(xml) && /target="f0b/.test(xml));
+    const back = await eng.convertFile(xml, 'plaintext', 'x.drawio');
+    for (const input of ['4\n', '2\n']) {
+        assert.equal(eng.runProgram(back.program, input).output, eng.runProgram(r.program, input).output);
+    }
+    assert.equal(eng.runProgram(back.program, '4\n').output, '10\n');
+    // Several functions: one page each, the first page opens again.
+    const two = eng.convert(readFileSync('samples/sum.py', 'utf8'), 'python');
+    assert.equal((eng.exportDrawio(two.program).match(/<diagram /g) || []).length, two.program.functions.length);
+});
