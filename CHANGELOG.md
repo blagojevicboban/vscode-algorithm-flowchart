@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.6
+
+- README: all screenshots made again with the current panel (white background across the width, the F branch of an If with its horizontal run, one arrow where branches meet).
+
 ## 0.12.5
 
 - README: new screenshots (the editor with CodeLens and the values at the end of the lines, next to the panel; all panel pictures made again with the corrected lines).
