@@ -408,3 +408,15 @@ test('draw.io export: the file opens again with the importer and runs the same',
     const two = eng.convert(readFileSync('samples/sum.py', 'utf8'), 'python');
     assert.equal((eng.exportDrawio(two.program).match(/<diagram /g) || []).length, two.program.functions.length);
 });
+
+test('Flowgorithm export: opens again with the importer and runs the same', async () => {
+    const eng = await import(pathToFileURL(out).href);
+    const src = ['n = int(input())', 's = 0', 'for i in range(1, n + 1):', '    s = s + i', 'print(s)', ''].join('\n');
+    const r = eng.convert(src, 'python');
+    const warnings = [];
+    const xml = eng.exportFprg(r.program, warnings);
+    assert.match(xml, /^<\?xml/);
+    assert.deepEqual(warnings, []);
+    const back = await eng.convertFile(xml, 'plaintext', 'x.fprg');
+    assert.equal(eng.runProgram(back.program, '4\n').output, '10\n');
+});

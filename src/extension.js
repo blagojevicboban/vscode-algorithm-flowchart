@@ -4,7 +4,7 @@
  * @license GPL-3.0-or-later
  */
 const vscode = require('vscode');
-const {convertFile, generate, languages, languageLabels, renderAll, exportDrawio, setLanguage, normalize, cleanTest} = require('./engine.js');
+const {convertFile, generate, languages, languageLabels, renderAll, exportDrawio, exportFprg, setLanguage, normalize, cleanTest} = require('./engine.js');
 const {Runner} = require('./runner.js');
 const {InlineValues} = require('./inline.js');
 const {findFunctions} = require('./functions.js');
@@ -491,6 +491,23 @@ const exportDrawioFile = async() => {
     }
 };
 
+/** The algorithm as a Flowgorithm file; what Flowgorithm cannot express exactly is told afterwards. */
+const exportFlowgorithm = async() => {
+    if (!program) {
+        vscode.window.showInformationMessage(T.drawfirst);
+        return;
+    }
+    const uri = await vscode.window.showSaveDialog({filters: {Flowgorithm: ['fprg']},
+        defaultUri: source ? vscode.Uri.file(source.fileName + '.fprg') : undefined});
+    if (uri) {
+        const warnings = [];
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(exportFprg(program, warnings), 'utf8'));
+        if (warnings.length) {
+            vscode.window.showWarningMessage(warnings.join(' '));
+        }
+    }
+};
+
 exports.activate = (context) => {
     applyLanguage();
     context.subscriptions.push(
@@ -508,6 +525,7 @@ exports.activate = (context) => {
         vscode.commands.registerCommand('algorithm.showFlowchart', show),
         vscode.commands.registerCommand('algorithm.exportSvg', exportSvg),
         vscode.commands.registerCommand('algorithm.exportDrawio', exportDrawioFile),
+        vscode.commands.registerCommand('algorithm.exportFlowgorithm', exportFlowgorithm),
         vscode.commands.registerCommand('algorithm.generateCode', generateCode),
         vscode.commands.registerCommand('algorithm.showFunction', async(uri, name) => {
             pendingSelect = name;

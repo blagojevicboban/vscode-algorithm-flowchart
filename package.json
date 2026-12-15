@@ -2,7 +2,7 @@
   "name": "algorithm-flowchart",
   "displayName": "Algorithm Flowchart",
   "description": "Draws a flowchart for your code and runs it step by step: Python, JavaScript, TypeScript, C, C++, Java, C# and pseudocode. Variables, trace table, call tree, arrays, complexity.",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "publisher": "blagojevicboban",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -23,6 +23,10 @@
       {
         "command": "algorithm.exportSvg",
         "title": "Algorithm: Export Flowchart as SVG (opens again in Moodle)"
+      },
+      {
+        "command": "algorithm.exportFlowgorithm",
+        "title": "Algorithm: Export Flowchart as Flowgorithm"
       },
       {
         "command": "algorithm.exportDrawio",

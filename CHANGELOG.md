@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+- **Export to Flowgorithm:** the command **Algorithm: Export Flowchart as Flowgorithm** saves a `.fprg` file (all functions). What Flowgorithm cannot express exactly (early return, break and continue, switch, some built-in functions) is listed in a message after saving. The file opens again here and in Flowgorithm.
+
 ## 0.10.0
 
 - **Export to draw.io:** the command **Algorithm: Export Flowchart as draw.io** saves a `.drawio` file, one page per function, with the same layout as the panel: boxes with their text and arrows glued to them (so they follow when a box is moved in draw.io). The file opens again with the importer of this extension (a file with several pages: the first page).

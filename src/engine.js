@@ -17,6 +17,7 @@ import LANG from './lang.generated.json';
 
 export {extractModel};
 export {exportDrawio} from './drawio.js';
+export {exportFprg} from '../../moodle-tiny_algorithm/amd/src/flowgorithm.js';
 
 /**
  * The language of the texts of the engine (block names, errors): en, sr_lt or sr_cr.
