@@ -492,6 +492,7 @@ test('Scratch export: the exported project gives the same output as the algorith
         ['for i in range(1, 5):\n    for j in range(1, 5):\n        if j > i:\n            break\n        if (i + j) % 2 == 0:\n            continue\n        print(i * 10 + j)\n', ['']],
         ['def sq(a):\n    return a * a\n\ndef absdiff(a, b):\n    if a > b:\n        return a - b\n    return b - a\n\nn = int(input())\nprint(sq(n) + absdiff(n, 10))\n', ['4', '12']],
         ['a = [0] * 4\nfor i in range(0, 4):\n    a[i] = i * 3\nprint(a[2] + a[3])\n', ['']],
+        ['m = [[0] * 3 for _ in range(2)]\nfor i in range(0, 2):\n    for j in range(0, 3):\n        m[i][j] = i * 10 + j\nm[1][2] = m[1][2] + m[0][1]\nprint(m[1][2])\nprint(m[0][2])\n', ['']],
         ['s = ""\nfor i in range(1, 4):\n    s = s + "x"\nprint(s)\nk = 10\nwhile k > 0:\n    k = k - 4\nprint(k)\n', ['']],
     ];
     for (const [src, runs] of programs) {

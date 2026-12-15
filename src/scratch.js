@@ -1,7 +1,7 @@
 /**
  * The algorithm as a Scratch 3 project (.sb3): Main under the green flag, the other functions as My Blocks.
  * Variables, arrays (lists), say and ask, if, loops, the operators and the math functions are exported; what Scratch cannot say
- * is left out and listed as a warning (matrices, records, files, turtle). A function's result goes into the
+ * is left out and listed as a warning (records, files, turtle). A function's result goes into the
  * variable "return value".
  *
  * @license GPL-3.0-or-later
@@ -84,6 +84,7 @@ export const exportScratch = (program, warnings = []) => {
     const blocks = {};
     const variables = new Map(); // Name to id.
     const lists = new Map(); // Name to id (the arrays).
+    const columns = new Map(); // Name of a matrix to the text of its number of columns (a matrix is one list, row after row).
     let counter = 0;
     let params = new Set();
     let pre = null; // The blocks that must run before the statement being built (calls whose result it uses).
@@ -111,6 +112,14 @@ export const exportScratch = (program, warnings = []) => {
         return lists.get(name);
     };
     const one = (index) => op2('operator_add', index, lit(1), ['NUM1', 'NUM2']); // Lists count from 1.
+    /** The place of an element: one index, or row * columns + column for a matrix. */
+    const elementAt = (name, index, index2) => {
+        if (!index2) {
+            return one(index);
+        }
+        const row = op2('operator_multiply', index, parse(columns.get(name)), ['NUM1', 'NUM2']);
+        return one(op2('operator_add', row, index2, ['NUM1', 'NUM2']));
+    };
 
     /** Make a block; inputs are {lit: [type, value]}, {block: id} or {sub: id} (a stack). */
     const make = (opcode, inputs = {}, fields = {}, extra = {}) => {
@@ -161,11 +170,12 @@ export const exportScratch = (program, warnings = []) => {
             case 'bin': return binary(ast);
             case 'call': return call(ast);
             case 'idx':
-                if (ast.index2 || !lists.has(ast.name)) {
-                    warn('Matrices, records and other values have no counterpart in Scratch; they are exported as 0.');
+                if (!lists.has(ast.name) || (ast.index2 && !columns.has(ast.name))) {
+                    warn('Records and other values have no counterpart in Scratch; they are exported as 0.');
                     return lit(0);
                 }
-                return {block: make('data_itemoflist', {INDEX: one(expr(ast.index))}, {LIST: [ast.name, list(ast.name)]})};
+                return {block: make('data_itemoflist', {INDEX: elementAt(ast.name, expr(ast.index), ast.index2 && expr(ast.index2))},
+                    {LIST: [ast.name, list(ast.name)]})};
             default:
                 warn('Records and other values have no counterpart in Scratch; they are exported as 0.');
                 return lit(0);
@@ -315,17 +325,17 @@ export const exportScratch = (program, warnings = []) => {
 
     const handlers = {
         declare: (b) => {
-            if (b.size2) {
-                warn('Matrices have no counterpart in Scratch (only one-dimensional arrays become lists); a matrix is left out.');
-                return [];
-            }
             if (b.size) {
                 // The list starts empty: delete what is there, then add one 0 for every element.
                 const name = String(b.name).trim();
                 const lid = list(name);
                 const clear = make('data_deletealloflist', {}, {LIST: [name, lid]});
                 const add = make('data_addtolist', {ITEM: lit(0, TEXT)}, {LIST: [name, lid]});
-                const fill = make('control_repeat', {TIMES: parse(b.size), SUBSTACK: {sub: add}});
+                if (b.size2) {
+                    columns.set(name, String(b.size2));
+                }
+                const count = b.size2 ? op2('operator_multiply', parse(b.size), parse(b.size2), ['NUM1', 'NUM2']) : parse(b.size);
+                const fill = make('control_repeat', {TIMES: count, SUBSTACK: {sub: add}});
                 return [clear, fill];
             }
             String(b.name).split(',').map((n) => n.trim()).filter(Boolean).forEach((n) => {
@@ -335,10 +345,10 @@ export const exportScratch = (program, warnings = []) => {
             return [];
         },
         assign: (b) => {
-            const element = /^\s*([A-Za-z_]\w*)\s*\[([^\]\[,]+)\]\s*$/.exec(String(b.target));
-            if (element && lists.has(element[1])) {
-                return [make('data_replaceitemoflist', {INDEX: one(parse(element[2])), ITEM: parse(b.expr)},
-                    {LIST: [element[1], list(element[1])]})];
+            const element = /^\s*([A-Za-z_]\w*)\s*\[([^\]\[,]+)(?:,([^\]\[,]+))?\]\s*$/.exec(String(b.target));
+            if (element && lists.has(element[1]) && (!element[3] || columns.has(element[1]))) {
+                const at = elementAt(element[1], parse(element[2]), element[3] && parse(element[3]));
+                return [make('data_replaceitemoflist', {INDEX: at, ITEM: parse(b.expr)}, {LIST: [element[1], list(element[1])]})];
             }
             if (!/^[A-Za-z_]\w*$/.test(String(b.target).trim())) {
                 warn(`The assignment to ${b.target} (a matrix element or a field) has no counterpart in Scratch; it is left out.`);

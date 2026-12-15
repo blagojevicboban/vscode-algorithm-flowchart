@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.9
+
+- **Scratch export: matrices.** A two-dimensional array becomes one list, row after row (the element `m[i, j]` is item `i * columns + j + 1`). Only records are still left out.
+
 ## 0.12.8
 
 - **Scratch export: Break and Continue** (two flags per loop; the rest of the loop body runs only while no jump has been made), and a declared text variable starts empty.
